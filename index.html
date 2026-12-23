@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bouncing Ball — Neon Arcade</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
       --bg-dark: #070b14;
@@ -171,6 +172,61 @@
       display: flex;
       gap: 8px;
       margin-bottom: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .online-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      width: 100%;
+      max-width: 320px;
+    }
+
+    .online-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .room-input {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      outline: none;
+    }
+
+    .room-input:focus {
+      border-color: var(--accent);
+    }
+
+    .room-code-box {
+      padding: 8px 16px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px dashed rgba(56, 189, 248, 0.5);
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      user-select: all;
+    }
+
+    .online-status {
+      font-size: 12px;
+      color: var(--muted);
     }
 
     .game-wrap {
@@ -361,7 +417,19 @@
         </p>
         <div class="mode-group" id="modeGroup">
           <button class="diff-btn active" data-mode="solo">1P Solo</button>
-          <button class="diff-btn" data-mode="friends">2P Friends</button>
+          <button class="diff-btn" data-mode="friends">2P Local</button>
+          <button class="diff-btn" data-mode="online">Online (2 Devices)</button>
+        </div>
+        <div class="online-panel hidden" id="onlinePanel">
+          <div class="online-row">
+            <button class="diff-btn active" id="createRoomBtn">Create Room</button>
+          </div>
+          <div class="room-code-box hidden" id="roomCodeBox">----</div>
+          <div class="online-row">
+            <input class="room-input" id="roomInput" placeholder="Enter Code" maxlength="6" />
+            <button class="diff-btn" id="joinRoomBtn">Join</button>
+          </div>
+          <div class="online-status" id="onlineStatus">Create a room or enter a friend's code.</div>
         </div>
         <div class="difficulty-group" id="difficultyGroup">
           <button class="diff-btn" data-diff="easy">Easy</button>
@@ -406,6 +474,12 @@
     const overlayTitle = document.getElementById("overlayTitle");
     const overlayText = document.getElementById("overlayText");
     const modeGroup = document.getElementById("modeGroup");
+    const onlinePanel = document.getElementById("onlinePanel");
+    const createRoomBtn = document.getElementById("createRoomBtn");
+    const roomCodeBox = document.getElementById("roomCodeBox");
+    const roomInput = document.getElementById("roomInput");
+    const joinRoomBtn = document.getElementById("joinRoomBtn");
+    const onlineStatus = document.getElementById("onlineStatus");
     const difficultyGroup = document.getElementById("difficultyGroup");
     const startBtn = document.getElementById("startBtn");
     const resumeBtn = document.getElementById("resumeBtn");
@@ -426,6 +500,11 @@
     let selectedMode = "solo";
     let selectedDifficulty = "normal";
     const WIN_SCORE = 7;
+
+    // Online (PeerJS) state
+    let peer = null;
+    let conn = null;
+    let onlineRole = null; // "host" | "guest"
     let bestScore = Number(localStorage.getItem("bouncing_ball_best") || 0);
     bestEl.textContent = bestScore;
 
@@ -503,8 +582,12 @@
       }
     }
 
+    function isTwoPlayer() {
+      return selectedMode === "friends" || selectedMode === "online";
+    }
+
     function updateHud() {
-      if (selectedMode === "friends") {
+      if (isTwoPlayer()) {
         hud.classList.add("two-player");
         comboStat.classList.add("hidden");
         stat1Label.textContent = "P1 (Bottom)";
@@ -533,7 +616,7 @@
 
     function resetBall(towardsTop = false) {
       ball.x = W / 2;
-      ball.y = selectedMode === "friends" ? H / 2 : H * 0.42;
+      ball.y = isTwoPlayer() ? H / 2 : H * 0.42;
       ball.trail = [];
       const angle = Math.random() * 0.6 - 0.3;
       const speedMult = 1 + Math.min((score + p2Score) * 0.015, 0.9);
@@ -616,6 +699,16 @@
     }
 
     function update() {
+      if (selectedMode === "online" && onlineRole === "guest") {
+        if (keys.left || keys.a) paddle2.x -= paddle2.speed;
+        if (keys.right || keys.d) paddle2.x += paddle2.speed;
+        paddle2.x = Math.max(0, Math.min(W - paddle2.width, paddle2.x));
+        if (conn && conn.open) {
+          conn.send({ p2x: paddle2.x });
+        }
+        return;
+      }
+
       if (selectedMode === "friends") {
         if (keys.a) paddle.x -= paddle.speed;
         if (keys.d) paddle.x += paddle.speed;
@@ -798,8 +891,8 @@
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      // Top Paddle (Friends Mode)
-      if (selectedMode === "friends") {
+      // Top Paddle (Friends / Online Mode)
+      if (isTwoPlayer()) {
         const grad2 = ctx.createLinearGradient(paddle2.x, paddle2.y, paddle2.x + paddle2.width, paddle2.y);
         grad2.addColorStop(0, "#f472b6");
         grad2.addColorStop(1, "#a78bfa");
@@ -828,6 +921,15 @@
     function loop() {
       if (!running || paused) return;
       update();
+      if (selectedMode === "online" && onlineRole === "host" && conn && conn.open) {
+        conn.send({
+          bx: ball.x,
+          by: ball.y,
+          p1x: paddle.x,
+          s1: score,
+          s2: p2Score,
+        });
+      }
       draw();
       animId = requestAnimationFrame(loop);
     }
@@ -839,14 +941,106 @@
       selectedMode = btn.dataset.mode;
       modeGroup.querySelectorAll(".diff-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-      if (selectedMode === "friends") {
+
+      if (selectedMode === "online") {
+        onlinePanel.classList.remove("hidden");
+        startBtn.classList.add("hidden");
         controlsHint.innerHTML =
-          'P1 (Bottom): <strong>A / D</strong> &bull; P2 (Top): <strong>← / →</strong> &bull; Pause: <strong>Space</strong>';
+          'Host = <strong>P1 (Bottom)</strong> &bull; Guest = <strong>P2 (Top)</strong> &bull; Move: <strong>Mouse / Touch / Keys</strong>';
       } else {
-        controlsHint.innerHTML =
-          'Move: <strong>Mouse</strong>, <strong>Touch</strong>, or <strong>← / →</strong> &bull; Pause: <strong>Space</strong> or <strong>P</strong>';
+        onlinePanel.classList.add("hidden");
+        startBtn.classList.remove("hidden");
+        if (selectedMode === "friends") {
+          controlsHint.innerHTML =
+            'P1 (Bottom): <strong>A / D</strong> &bull; P2 (Top): <strong>← / →</strong> &bull; Pause: <strong>Space</strong>';
+        } else {
+          controlsHint.innerHTML =
+            'Move: <strong>Mouse</strong>, <strong>Touch</strong>, or <strong>← / →</strong> &bull; Pause: <strong>Space</strong> or <strong>P</strong>';
+        }
       }
       updateHud();
+    });
+
+    // Online Room Create / Join (PeerJS)
+    function initPeerHandlers(connection, role) {
+      conn = connection;
+      onlineRole = role;
+      conn.on("data", (data) => {
+        if (role === "host" && typeof data.p2x === "number") {
+          paddle2.x = data.p2x;
+        } else if (role === "guest") {
+          if (typeof data.bx === "number") {
+            ball.x = data.bx;
+            ball.y = data.by;
+            paddle.x = data.p1x;
+            if (data.s1 !== score || data.s2 !== p2Score) {
+              score = data.s1;
+              p2Score = data.s2;
+              updateHud();
+            }
+          }
+          if (data.over) {
+            gameOver(data.win);
+          }
+        }
+      });
+      conn.on("close", () => {
+        if (running) {
+          gameOver("Friend Disconnected");
+        }
+      });
+    }
+
+    createRoomBtn.addEventListener("click", () => {
+      if (typeof Peer === "undefined") {
+        onlineStatus.textContent = "PeerJS failed to load. Check internet.";
+        return;
+      }
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      roomCodeBox.textContent = code;
+      roomCodeBox.classList.remove("hidden");
+      onlineStatus.textContent = "Waiting for friend to join...";
+      if (peer) peer.destroy();
+      peer = new Peer("bb-room-" + code);
+      peer.on("open", () => {
+        onlineStatus.textContent = `Share code ${code} with your friend!`;
+      });
+      peer.on("connection", (c) => {
+        initPeerHandlers(c, "host");
+        c.on("open", () => {
+          onlineStatus.textContent = "Connected! Starting game...";
+          startGame();
+        });
+      });
+      peer.on("error", (err) => {
+        onlineStatus.textContent = "Error: " + err.type;
+      });
+    });
+
+    joinRoomBtn.addEventListener("click", () => {
+      if (typeof Peer === "undefined") {
+        onlineStatus.textContent = "PeerJS failed to load. Check internet.";
+        return;
+      }
+      const code = roomInput.value.trim().toUpperCase();
+      if (!code) {
+        onlineStatus.textContent = "Please enter a room code.";
+        return;
+      }
+      onlineStatus.textContent = "Connecting to room " + code + "...";
+      if (peer) peer.destroy();
+      peer = new Peer();
+      peer.on("open", () => {
+        const c = peer.connect("bb-room-" + code);
+        initPeerHandlers(c, "guest");
+        c.on("open", () => {
+          onlineStatus.textContent = "Connected! Starting game...";
+          startGame();
+        });
+      });
+      peer.on("error", (err) => {
+        onlineStatus.textContent = "Could not join: " + err.type;
+      });
     });
 
     // Difficulty selector
