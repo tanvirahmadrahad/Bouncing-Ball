@@ -1285,7 +1285,14 @@
           } else {
             onlineConnected = true;
             mqttClient.publish(roomTopic, JSON.stringify({ join: true, from: clientId }));
-            showReadyButton();
+            // If no host responds within 1.5s, promote self to host
+            setTimeout(() => {
+              if (onlineRole === "guest" && !running && !remoteReady) {
+                onlineRole = "host";
+                onlineConnected = false;
+                onlineStatus.textContent = `Room ${cleanCode} ready! Waiting for friend...`;
+              }
+            }, 1500);
           }
         });
       });
