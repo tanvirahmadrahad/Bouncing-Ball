@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bouncing Ball — Arcade Game</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      background: radial-gradient(circle at top, #18223d 0%, #090d16 70%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 0;
+      user-select: none;
+    }
+
+    header.site-header {
+      width: 100%;
+      padding: 14px 24px;
+      background: rgba(15, 23, 42, 0.85);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header-tag {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    main.game-container {
+      width: 100%;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    footer.site-footer {
+      width: 100%;
+      padding: 12px 24px;
+      background: rgba(15, 23, 42, 0.85);
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+      text-align: center;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    footer.site-footer a {
+      color: #38bdf8;
+      text-decoration: none;
+    }
+
+    footer.site-footer a:hover {
+      text-decoration: underline;
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 12px 18px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      backdrop-filter: blur(8px);
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+    }
+
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #38bdf8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-value.high {
+      color: #facc15;
+    }
+
+    .game-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      aspect-ratio: 4 / 5;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(56, 189, 248, 0.12);
+      background: #0b1120;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background: rgba(9, 13, 22, 0.78);
+      backdrop-filter: blur(6px);
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay h1 {
+      font-size: 30px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .overlay p {
+      font-size: 14px;
+      color: #cbd5e1;
+      max-width: 320px;
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+
+    .btn {
+      padding: 12px 28px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(56, 189, 248, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(56, 189, 248, 0.45);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .controls-hint {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #94a3b8;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">● Bouncing Ball</div>
+    <span class="header-tag">Arcade Edition</span>
+  </header>
+
+  <main class="game-container">
+    <div class="hud">
+      <div class="stat">
+        <span class="stat-label">Score</span>
+        <span class="stat-value" id="scoreEl">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Speed</span>
+        <span class="stat-value" id="speedEl">1.0x</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Best</span>
+        <span class="stat-value high" id="bestEl">0</span>
+      </div>
+    </div>
+
+    <div class="game-wrap">
+      <canvas id="gameCanvas" width="520" height="650"></canvas>
+      <div class="overlay" id="overlay">
+        <h1 id="overlayTitle">Bouncing Ball</h1>
+        <p id="overlayText">
+          Keep the ball in the air! Bounce it off your paddle to score points.
+          It bounces off the left, right, and top walls.
+        </p>
+        <button class="btn" id="startBtn">Start Game</button>
+      </div>
+    </div>
+
+    <div class="controls-hint">
+      Move paddle with <strong>Mouse</strong>, <strong>Touch</strong>, or <strong>← / →</strong> keys
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    Bouncing Ball Arcade &bull; Built with HTML5 Canvas &bull;
+    <a href="https://github.com/tanvirahmadrahad/Bouncing-Ball" target="_blank" rel="noopener">GitHub</a>
+  </footer>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const scoreEl = document.getElementById("scoreEl");
+    const speedEl = document.getElementById("speedEl");
+    const bestEl = document.getElementById("bestEl");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayText = document.getElementById("overlayText");
+    const startBtn = document.getElementById("startBtn");
+
+    const W = canvas.width;
+    const H = canvas.height;
+
+    let bestScore = Number(localStorage.getItem("bouncing_ball_best") || 0);
+    bestEl.textContent = bestScore;
+
+    let audioCtx = null;
+    function playBeep(freq, duration = 0.06, type = "sine") {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch {
+        // Ignore audio errors if blocked
+      }
+    }
+
+    const paddle = {
+      width: 110,
+      height: 14,
+      x: (W - 110) / 2,
+      y: H - 34,
+      speed: 8,
+      vx: 0,
+    };
+
+    const ball = {
+      x: W / 2,
+      y: H / 2,
+      r: 10,
+      vx: 4,
+      vy: -5,
+      baseSpeed: 5.5,
+      trail: [],
+    };
+
+    let score = 0;
+    let running = false;
+    let animId = null;
+    const keys = { left: false, right: false };
+
+    function resetGame() {
+      score = 0;
+      scoreEl.textContent = "0";
+      speedEl.textContent = "1.0x";
+
+      paddle.x = (W - paddle.width) / 2;
+      ball.x = W / 2;
+      ball.y = H * 0.45;
+      ball.baseSpeed = 5.5;
+      ball.trail = [];
+
+      const angle = (Math.random() * 0.6 - 0.3); // slight random angle
+      ball.vx = Math.sin(angle) * ball.baseSpeed;
+      ball.vy = -Math.cos(angle) * ball.baseSpeed;
+    }
+
+    function startGame() {
+      resetGame();
+      running = true;
+      overlay.classList.add("hidden");
+      if (animId) cancelAnimationFrame(animId);
+      loop();
+    }
+
+    function gameOver() {
+      running = false;
+      playBeep(160, 0.25, "sawtooth");
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("bouncing_ball_best", String(bestScore));
+        bestEl.textContent = bestScore;
+      }
+      overlayTitle.textContent = "Game Over!";
+      overlayText.textContent = `You scored ${score} point${score === 1 ? "" : "s"}. Ready to beat your record?`;
+      startBtn.textContent = "Play Again";
+      overlay.classList.remove("hidden");
+    }
+
+    function update() {
+      // Keyboard paddle movement
+      if (keys.left) paddle.x -= paddle.speed;
+      if (keys.right) paddle.x += paddle.speed;
+      paddle.x = Math.max(0, Math.min(W - paddle.width, paddle.x));
+
+      // Move ball
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+
+      // Trail
+      ball.trail.push({ x: ball.x, y: ball.y });
+      if (ball.trail.length > 10) ball.trail.shift();
+
+      // Left / Right wall bounce
+      if (ball.x - ball.r <= 0) {
+        ball.x = ball.r;
+        ball.vx = Math.abs(ball.vx);
+        playBeep(320, 0.04);
+      } else if (ball.x + ball.r >= W) {
+        ball.x = W - ball.r;
+        ball.vx = -Math.abs(ball.vx);
+        playBeep(320, 0.04);
+      }
+
+      // Top wall bounce
+      if (ball.y - ball.r <= 0) {
+        ball.y = ball.r;
+        ball.vy = Math.abs(ball.vy);
+        playBeep(400, 0.04);
+      }
+
+      // Paddle bounce
+      if (
+        ball.vy > 0 &&
+        ball.y + ball.r >= paddle.y &&
+        ball.y - ball.r <= paddle.y + paddle.height &&
+        ball.x + ball.r >= paddle.x &&
+        ball.x - ball.r <= paddle.x + paddle.width
+      ) {
+        ball.y = paddle.y - ball.r;
+
+        // Calculate bounce angle based on where the ball hits the paddle
+        const hitPos = (ball.x - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
+        const maxBounceAngle = Math.PI / 3; // 60 degrees
+        const bounceAngle = hitPos * maxBounceAngle;
+
+        score += 1;
+        scoreEl.textContent = score;
+
+        // Gradually increase speed
+        const speedMultiplier = 1 + Math.min(score * 0.03, 1.2);
+        const currentSpeed = ball.baseSpeed * speedMultiplier;
+        speedEl.textContent = `${speedMultiplier.toFixed(1)}x`;
+
+        ball.vx = currentSpeed * Math.sin(bounceAngle);
+        ball.vy = -currentSpeed * Math.cos(bounceAngle);
+
+        playBeep(560 + Math.min(score * 10, 300), 0.06, "triangle");
+      }
+
+      // Bottom miss -> Game Over
+      if (ball.y - ball.r > H) {
+        gameOver();
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Subtle grid
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      }
+      for (let y = 0; y < H; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+
+      // Ball trail
+      for (let i = 0; i < ball.trail.length; i++) {
+        const t = ball.trail[i];
+        const alpha = ((i + 1) / ball.trail.length) * 0.35;
+        const radius = ball.r * ((i + 1) / ball.trail.length);
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+        ctx.fill();
+      }
+
+      // Ball
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+      ctx.fillStyle = "#38bdf8";
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 16;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Paddle
+      const grad = ctx.createLinearGradient(paddle.x, paddle.y, paddle.x + paddle.width, paddle.y);
+      grad.addColorStop(0, "#38bdf8");
+      grad.addColorStop(1, "#818cf8");
+      ctx.fillStyle = grad;
+      ctx.shadowColor = "#818cf8";
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, 8);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    function loop() {
+      if (!running) return;
+      update();
+      draw();
+      animId = requestAnimationFrame(loop);
+    }
+
+    // Mouse control
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = W / rect.width;
+      const mouseX = (e.clientX - rect.left) * scaleX;
+      paddle.x = Math.max(0, Math.min(W - paddle.width, mouseX - paddle.width / 2));
+    });
+
+    // Touch control
+    canvas.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = W / rect.width;
+      const touchX = (e.touches[0].clientX - rect.left) * scaleX;
+      paddle.x = Math.max(0, Math.min(W - paddle.width, touchX - paddle.width / 2));
+    }, { passive: false });
+
+    // Keyboard control
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+    });
+
+    startBtn.addEventListener("click", startGame);
+
+    // Initial draw
+    draw();
+  </script>
+</body>
+</html>
