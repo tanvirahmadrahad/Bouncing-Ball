@@ -1195,19 +1195,26 @@
       const count = (localReady ? 1 : 0) + (remoteReady ? 1 : 0);
       if (localReady && remoteReady) {
         onlineStatus.textContent = "Both Ready! Starting...";
+        startBtn.disabled = false;
         startBtn.classList.add("hidden");
         startGame();
       } else if (localReady) {
-        onlineStatus.textContent = `Waiting for opponent to click Ready... (${count}/2)`;
+        startBtn.textContent = `⏳ Waiting for Friend (${count}/2)`;
+        startBtn.disabled = true;
+        onlineStatus.textContent = "You are Ready! Waiting for opponent...";
       } else if (remoteReady) {
-        onlineStatus.textContent = `Opponent is Ready! Click Ready to Start (${count}/2)`;
+        startBtn.textContent = `▶ Start Match (${count}/2)`;
+        startBtn.disabled = false;
+        onlineStatus.textContent = "Friend is Ready! Click Start Match!";
       } else {
-        onlineStatus.textContent = "Connected! Both players click Ready to Start (0/2)";
+        startBtn.textContent = "▶ Start Match (0/2)";
+        startBtn.disabled = false;
+        onlineStatus.textContent = "Connected! Both players click Start Match.";
       }
     }
 
     function showReadyButton() {
-      startBtn.textContent = "Ready / Start";
+      startBtn.disabled = false;
       startBtn.classList.remove("hidden");
       checkBothReady();
     }
