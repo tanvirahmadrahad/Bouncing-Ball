@@ -1212,24 +1212,74 @@
       checkBothReady();
     }
 
-    function initPeerHandlers(connection, role) {
-      conn = connection;
+    function connectToRoom(code, role) {
+      if (typeof mqtt === "undefined") {
+        onlineStatus.textContent = "Network library failed to load. Check internet.";
+        return;
+      }
+      const cleanCode = code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+      if (!cleanCode) {
+        onlineStatus.textContent = "Please enter a valid Room Code.";
+        return;
+      }
+      roomInput.value = cleanCode;
+      roomCodeBox.textContent = cleanCode;
+      roomCodeBox.classList.remove("hidden");
       onlineRole = role;
+      onlineConnected = false;
       localReady = false;
       remoteReady = false;
+      roomTopic = "bouncing-ball-arcade-v1/" + cleanCode;
+      onlineStatus.textContent = `Connecting to room ${cleanCode}...`;
 
-      conn.on("data", (data) => {
+      if (mqttClient) mqttClient.end(true);
+      mqttClient = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
+        clientId,
+        clean: true,
+        connectTimeout: 8000,
+      });
+
+      mqttClient.on("connect", () => {
+        mqttClient.subscribe(roomTopic, (err) => {
+          if (err) {
+            onlineStatus.textContent = "Could not join room.";
+            return;
+          }
+          if (role === "host") {
+            onlineStatus.textContent = `Room ${cleanCode} ready! Waiting for friend...`;
+          } else {
+            onlineConnected = true;
+            mqttClient.publish(roomTopic, JSON.stringify({ join: true, from: clientId }));
+            showReadyButton();
+          }
+        });
+      });
+
+      mqttClient.on("message", (_topic, message) => {
+        let data;
+        try { data = JSON.parse(message.toString()); } catch { return; }
+        if (data.from === clientId) return;
+
+        if (data.join && onlineRole === "host") {
+          onlineConnected = true;
+          mqttClient.publish(roomTopic, JSON.stringify({ hostAck: true, from: clientId }));
+          showReadyButton();
+        }
+        if (data.hostAck && onlineRole === "guest") {
+          onlineConnected = true;
+          showReadyButton();
+        }
         if (data.ready) {
           remoteReady = true;
           checkBothReady();
         }
         if (data.emoji) {
-          const yPos = role === "guest" ? H - data.y : data.y;
+          const yPos = onlineRole === "guest" ? H - data.y : data.y;
           spawnFloatingEmoji(data.emoji, W / 2, yPos);
         }
-        if (role === "host" && typeof data.p2x === "number") {
+        if (onlineRole === "host" && typeof data.p2x === "number") {
           paddle2.x = data.p2x;
-        } else if (role === "guest") {
+        } else if (onlineRole === "guest") {
           if (typeof data.bx === "number" && balls[0]) {
             balls[0].x = data.bx;
             balls[0].y = H - data.by;
@@ -1248,76 +1298,38 @@
           }
         }
       });
-      conn.on("close", () => { if (running) gameOver("Friend Disconnected"); });
-    }
 
-    const PEER_CONFIG = {
-      config: {
-        iceServers: [
-          { urls: "stun:stun.l.google.com:19302" },
-          { urls: "stun:stun1.l.google.com:19302" },
-        ],
-      },
-    };
-
-    function connectToRoom(code) {
-      if (typeof Peer === "undefined") {
-        onlineStatus.textContent = "PeerJS failed to load. Check internet.";
-        return;
-      }
-      const cleanCode = code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
-      if (!cleanCode) {
-        onlineStatus.textContent = "Please enter a valid Room ID.";
-        return;
-      }
-      roomInput.value = cleanCode;
-      roomCodeBox.textContent = cleanCode;
-      roomCodeBox.classList.remove("hidden");
-      onlineStatus.textContent = `Joining room ${cleanCode}...`;
-
-      if (peer) peer.destroy();
-      const roomId = "bb-room-" + cleanCode;
-
-      // Try to host the room first; if ID is taken, join as Guest
-      peer = new Peer(roomId, PEER_CONFIG);
-
-      peer.on("open", () => {
-        onlineStatus.textContent = `Room ${cleanCode} ready! Waiting for 2nd player...`;
-      });
-
-      peer.on("connection", (c) => {
-        initPeerHandlers(c, "host");
-        c.on("open", () => showReadyButton());
-      });
-
-      peer.on("error", (err) => {
-        if (err.type === "unavailable-id") {
-          // Room already exists -> connect as Guest
-          onlineStatus.textContent = `Room ${cleanCode} found! Connecting as Player 2...`;
-          if (peer) peer.destroy();
-          peer = new Peer(PEER_CONFIG);
-          peer.on("open", () => {
-            const c = peer.connect(roomId, { reliable: true });
-            initPeerHandlers(c, "guest");
-            c.on("open", () => showReadyButton());
-          });
-          peer.on("error", (gErr) => {
-            onlineStatus.textContent = "Connection error: " + gErr.type;
-          });
-        } else {
-          onlineStatus.textContent = "Error: " + err.type;
-        }
+      mqttClient.on("error", () => {
+        onlineStatus.textContent = "Connection error. Retrying...";
       });
     }
 
     createRoomBtn.addEventListener("click", () => {
       const code = String(Math.floor(1000 + Math.random() * 9000));
-      connectToRoom(code);
+      const shareUrl = `${location.origin}${location.pathname}?room=${code}`;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(shareUrl).catch(() => {});
+      }
+      connectToRoom(code, "host");
+      onlineStatus.textContent = `Link copied! Send it to your friend (Code: ${code})`;
     });
 
     joinRoomBtn.addEventListener("click", () => {
-      connectToRoom(roomInput.value);
+      connectToRoom(roomInput.value, "guest");
     });
+
+    const urlRoom = new URLSearchParams(location.search).get("room");
+    if (urlRoom) {
+      selectedMode = "online";
+      modeGroup.querySelectorAll(".diff-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.mode === "online");
+      });
+      goalGroup.classList.remove("hidden");
+      onlinePanel.classList.remove("hidden");
+      startBtn.classList.add("hidden");
+      updateHud();
+      connectToRoom(urlRoom, "guest");
+    }
 
     canvas.addEventListener("mousemove", (e) => {
       if (paused) return;
