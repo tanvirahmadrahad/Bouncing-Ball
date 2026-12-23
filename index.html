@@ -459,14 +459,14 @@
 
         <div class="online-panel hidden" id="onlinePanel">
           <div class="online-row">
-            <button class="diff-btn active" id="createRoomBtn">Create Room</button>
+            <input class="room-input" id="roomInput" placeholder="Room ID (e.g. 1234)" maxlength="12" />
+            <button class="diff-btn active" id="joinRoomBtn">Join Room</button>
+          </div>
+          <div class="online-row">
+            <button class="diff-btn" id="createRoomBtn">Random ID</button>
           </div>
           <div class="room-code-box hidden" id="roomCodeBox">----</div>
-          <div class="online-row">
-            <input class="room-input" id="roomInput" placeholder="Enter Code" maxlength="6" />
-            <button class="diff-btn" id="joinRoomBtn">Join</button>
-          </div>
-          <div class="online-status" id="onlineStatus">Create a room or enter a friend's code.</div>
+          <div class="online-status" id="onlineStatus">Both players enter the same Room ID &amp; click Join Room.</div>
         </div>
 
         <div class="history-list hidden" id="historyList"></div>
@@ -1191,33 +1191,78 @@
       conn.on("close", () => { if (running) gameOver("Friend Disconnected"); });
     }
 
-    createRoomBtn.addEventListener("click", () => {
-      if (typeof Peer === "undefined") { onlineStatus.textContent = "PeerJS failed to load."; return; }
-      const code = String(Math.floor(1000 + Math.random() * 9000));
-      roomCodeBox.textContent = code;
+    const PEER_CONFIG = {
+      config: {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" },
+        ],
+      },
+    };
+
+    function connectToRoom(code) {
+      if (typeof Peer === "undefined") {
+        onlineStatus.textContent = "PeerJS failed to load. Check internet.";
+        return;
+      }
+      const cleanCode = code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+      if (!cleanCode) {
+        onlineStatus.textContent = "Please enter a valid Room ID.";
+        return;
+      }
+      roomInput.value = cleanCode;
+      roomCodeBox.textContent = cleanCode;
       roomCodeBox.classList.remove("hidden");
-      onlineStatus.textContent = "Waiting for friend...";
+      onlineStatus.textContent = `Joining room ${cleanCode}...`;
+
       if (peer) peer.destroy();
-      peer = new Peer("bb-room-" + code);
-      peer.on("open", () => { onlineStatus.textContent = `Share code ${code} with your friend!`; });
+      const roomId = "bb-room-" + cleanCode;
+
+      // Try to host the room first; if ID is taken, join as Guest
+      peer = new Peer(roomId, PEER_CONFIG);
+
+      peer.on("open", () => {
+        onlineStatus.textContent = `Room ${cleanCode} ready! Waiting for 2nd player...`;
+      });
+
       peer.on("connection", (c) => {
         initPeerHandlers(c, "host");
-        c.on("open", () => startGame());
+        c.on("open", () => {
+          onlineStatus.textContent = "2/2 Players Connected! Starting...";
+          startGame();
+        });
       });
+
+      peer.on("error", (err) => {
+        if (err.type === "unavailable-id") {
+          // Room already exists -> connect as Guest
+          onlineStatus.textContent = `Room ${cleanCode} found! Connecting as Player 2...`;
+          if (peer) peer.destroy();
+          peer = new Peer(PEER_CONFIG);
+          peer.on("open", () => {
+            const c = peer.connect(roomId, { reliable: true });
+            initPeerHandlers(c, "guest");
+            c.on("open", () => {
+              onlineStatus.textContent = "2/2 Players Connected! Starting...";
+              startGame();
+            });
+          });
+          peer.on("error", (gErr) => {
+            onlineStatus.textContent = "Connection error: " + gErr.type;
+          });
+        } else {
+          onlineStatus.textContent = "Error: " + err.type;
+        }
+      });
+    }
+
+    createRoomBtn.addEventListener("click", () => {
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      connectToRoom(code);
     });
 
     joinRoomBtn.addEventListener("click", () => {
-      if (typeof Peer === "undefined") { onlineStatus.textContent = "PeerJS failed to load."; return; }
-      const code = roomInput.value.trim().toUpperCase();
-      if (!code) { onlineStatus.textContent = "Enter a room code."; return; }
-      onlineStatus.textContent = "Connecting...";
-      if (peer) peer.destroy();
-      peer = new Peer();
-      peer.on("open", () => {
-        const c = peer.connect("bb-room-" + code);
-        initPeerHandlers(c, "guest");
-        c.on("open", () => startGame());
-      });
+      connectToRoom(roomInput.value);
     });
 
     canvas.addEventListener("mousemove", (e) => {
