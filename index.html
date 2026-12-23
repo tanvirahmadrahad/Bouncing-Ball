@@ -215,6 +215,27 @@
 
     .emoji-btn:hover { transform: scale(1.12); }
 
+    .launch-btn {
+      position: absolute;
+      left: 50%;
+      top: 62%;
+      transform: translate(-50%, -50%);
+      padding: 12px 26px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.55);
+      z-index: 5;
+    }
+
+    .launch-btn.hidden {
+      display: none;
+    }
+
     .overlay {
       position: absolute;
       inset: 0;
@@ -434,6 +455,7 @@
 
     <div class="game-wrap" id="gameWrap">
       <canvas id="gameCanvas" width="520" height="650"></canvas>
+      <button class="launch-btn hidden" id="launchBtn">▶ Start</button>
       <div class="overlay" id="overlay">
         <h1 id="overlayTitle">Bouncing Ball</h1>
         <p id="overlayText">Choose a mode, smash shots, grab power-ups &amp; play with friends!</p>
@@ -527,6 +549,7 @@
     const historyList = document.getElementById("historyList");
     const startBtn = document.getElementById("startBtn");
     const resumeBtn = document.getElementById("resumeBtn");
+    const launchBtn = document.getElementById("launchBtn");
     const emojiBar = document.getElementById("emojiBar");
 
     const themeBtn = document.getElementById("themeBtn");
@@ -1393,6 +1416,14 @@
       if (e.key === "ArrowRight") keys.right = false;
       if (e.key === "a" || e.key === "A") keys.a = false;
       if (e.key === "d" || e.key === "D") keys.d = false;
+    });
+
+    launchBtn.addEventListener("click", () => {
+      launchBtn.classList.add("hidden");
+      if (selectedMode === "online" && conn && conn.open) {
+        conn.send({ start: true });
+      }
+      startGame();
     });
 
     startBtn.addEventListener("click", () => {
