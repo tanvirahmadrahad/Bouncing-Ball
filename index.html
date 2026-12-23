@@ -3,19 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bouncing Ball — Neon Arcade</title>
+  <title>Bouncing Ball — Ultimate Arcade</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
       --bg-dark: #070b14;
-      --panel-bg: rgba(15, 23, 42, 0.72);
-      --border: rgba(148, 163, 184, 0.18);
+      --panel-bg: rgba(15, 23, 42, 0.78);
+      --border: rgba(148, 163, 184, 0.2);
       --accent: #38bdf8;
       --accent-2: #818cf8;
+      --p2: #f472b6;
       --gold: #facc15;
       --danger: #fb7185;
       --text: #f8fafc;
       --muted: #94a3b8;
+    }
+
+    body.theme-cyberpunk {
+      --bg-dark: #12041c;
+      --accent: #00f5d4;
+      --accent-2: #f72585;
+      --p2: #fee440;
+    }
+
+    body.theme-retro {
+      --bg-dark: #0d1b0e;
+      --accent: #4ade80;
+      --accent-2: #22c55e;
+      --p2: #facc15;
+    }
+
+    body.theme-space {
+      --bg-dark: #030712;
+      --accent: #60a5fa;
+      --accent-2: #c084fc;
+      --p2: #fb7185;
     }
 
     * {
@@ -41,45 +63,45 @@
 
     header.site-header {
       width: 100%;
-      padding: 14px 24px;
+      padding: 12px 20px;
       background: var(--panel-bg);
       border-bottom: 1px solid var(--border);
       backdrop-filter: blur(12px);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .brand {
       display: flex;
       align-items: center;
       gap: 10px;
-      font-size: 19px;
+      font-size: 18px;
       font-weight: 800;
-      letter-spacing: -0.02em;
       background: linear-gradient(90deg, var(--accent), var(--accent-2));
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
 
     .brand-dot {
-      width: 12px;
-      height: 12px;
+      width: 11px;
+      height: 11px;
       border-radius: 50%;
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
       box-shadow: 0 0 12px var(--accent);
-      flex-shrink: 0;
     }
 
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .icon-btn {
-      padding: 7px 12px;
+      padding: 6px 11px;
       font-size: 12px;
       font-weight: 600;
       color: var(--text);
@@ -87,16 +109,12 @@
       border: 1px solid var(--border);
       border-radius: 999px;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
     }
 
     .icon-btn:hover {
       background: rgba(51, 65, 85, 0.9);
-      border-color: rgba(56, 189, 248, 0.45);
-    }
-
-    .icon-btn:active {
-      transform: scale(0.97);
+      border-color: var(--accent);
     }
 
     .icon-btn:disabled {
@@ -111,8 +129,8 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 18px 16px;
-      gap: 12px;
+      padding: 14px 12px;
+      gap: 10px;
     }
 
     .hud {
@@ -121,12 +139,15 @@
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
-      padding: 12px 16px;
+      padding: 10px 14px;
       background: var(--panel-bg);
       border: 1px solid var(--border);
       border-radius: 16px;
       backdrop-filter: blur(12px);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud.two-player {
+      grid-template-columns: repeat(3, 1fr);
     }
 
     .stat {
@@ -144,46 +165,126 @@
     }
 
     .stat-value {
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 800;
       color: var(--accent);
       font-variant-numeric: tabular-nums;
     }
 
-    .stat-value.high {
-      color: var(--gold);
+    .stat-value.high { color: var(--gold); }
+    .stat-value.p2 { color: var(--p2); }
+    .stat-value.combo { color: #a78bfa; }
+    .stat-value.lives { color: var(--danger); font-size: 15px; }
+
+    .game-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      aspect-ratio: 4 / 5;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 2px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 36px rgba(56, 189, 248, 0.14);
+      background: #080d1a;
+      transition: transform 0.05s;
     }
 
-    .stat-value.lives {
-      color: var(--danger);
-      font-size: 16px;
-      letter-spacing: 2px;
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: none;
     }
 
-    .hud.two-player {
-      grid-template-columns: repeat(3, 1fr);
-    }
-
-    .stat-value.p2 {
-      color: #f472b6;
-    }
-
-    .mode-group {
+    .emoji-bar {
       display: flex;
       gap: 8px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .emoji-btn {
+      padding: 5px 10px;
+      font-size: 15px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+
+    .emoji-btn:hover { transform: scale(1.12); }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      background: rgba(7, 11, 20, 0.86);
+      backdrop-filter: blur(8px);
+      overflow-y: auto;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay h1 {
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .overlay p {
+      font-size: 13px;
+      color: #cbd5e1;
+      max-width: 340px;
+      line-height: 1.45;
       margin-bottom: 12px;
+    }
+
+    .pill-group {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
       flex-wrap: wrap;
       justify-content: center;
+    }
+
+    .diff-btn {
+      padding: 6px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.85);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .diff-btn.active {
+      color: #0f172a;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent;
     }
 
     .online-panel {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
-      margin-bottom: 16px;
+      gap: 8px;
+      margin-bottom: 12px;
       width: 100%;
-      max-width: 320px;
+      max-width: 300px;
     }
 
     .online-row {
@@ -195,7 +296,7 @@
 
     .room-input {
       flex: 1;
-      padding: 9px 12px;
+      padding: 8px 12px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: rgba(15, 23, 42, 0.9);
@@ -208,16 +309,12 @@
       outline: none;
     }
 
-    .room-input:focus {
-      border-color: var(--accent);
-    }
-
     .room-code-box {
-      padding: 8px 16px;
-      border-radius: 12px;
+      padding: 6px 14px;
+      border-radius: 10px;
       background: rgba(56, 189, 248, 0.12);
       border: 1px dashed rgba(56, 189, 248, 0.5);
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 800;
       letter-spacing: 0.15em;
       color: var(--accent);
@@ -225,90 +322,8 @@
     }
 
     .online-status {
-      font-size: 12px;
+      font-size: 11px;
       color: var(--muted);
-    }
-
-    .game-wrap {
-      position: relative;
-      width: 100%;
-      max-width: 520px;
-      aspect-ratio: 4 / 5;
-      border-radius: 18px;
-      overflow: hidden;
-      border: 2px solid rgba(56, 189, 248, 0.35);
-      box-shadow:
-        0 24px 60px rgba(0, 0, 0, 0.65),
-        0 0 36px rgba(56, 189, 248, 0.14);
-      background: #080d1a;
-    }
-
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      cursor: none;
-    }
-
-    .overlay {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 24px;
-      background: rgba(7, 11, 20, 0.82);
-      backdrop-filter: blur(8px);
-      transition: opacity 0.2s ease;
-    }
-
-    .overlay.hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .overlay h1 {
-      font-size: 32px;
-      font-weight: 800;
-      margin-bottom: 8px;
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .overlay p {
-      font-size: 14px;
-      color: #cbd5e1;
-      max-width: 330px;
-      line-height: 1.55;
-      margin-bottom: 18px;
-    }
-
-    .difficulty-group {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 20px;
-    }
-
-    .diff-btn {
-      padding: 7px 14px;
-      font-size: 12px;
-      font-weight: 700;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(30, 41, 59, 0.8);
-      color: var(--muted);
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .diff-btn.active {
-      color: #0f172a;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      border-color: transparent;
-      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35);
     }
 
     .btn-row {
@@ -319,25 +334,15 @@
     }
 
     .btn {
-      padding: 12px 28px;
-      font-size: 15px;
+      padding: 11px 24px;
+      font-size: 14px;
       font-weight: 700;
       color: #0f172a;
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
       border: none;
       border-radius: 999px;
       cursor: pointer;
-      box-shadow: 0 8px 22px rgba(56, 189, 248, 0.35);
-      transition: transform 0.12s ease, box-shadow 0.12s ease;
-    }
-
-    .btn:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 10px 26px rgba(56, 189, 248, 0.48);
-    }
-
-    .btn:active {
-      transform: translateY(1px);
+      box-shadow: 0 8px 20px rgba(56, 189, 248, 0.35);
     }
 
     .btn.secondary {
@@ -347,18 +352,39 @@
       box-shadow: none;
     }
 
-    .controls-hint {
+    .history-list {
+      width: 100%;
+      max-width: 320px;
+      max-height: 180px;
+      overflow-y: auto;
+      text-align: left;
       font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .history-item {
+      padding: 7px 10px;
+      background: rgba(30, 41, 59, 0.7);
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .controls-hint {
+      font-size: 11px;
       color: var(--muted);
       text-align: center;
     }
 
     footer.site-footer {
       width: 100%;
-      padding: 12px 24px;
+      padding: 10px 20px;
       background: var(--panel-bg);
       border-top: 1px solid var(--border);
-      backdrop-filter: blur(12px);
       text-align: center;
       font-size: 12px;
       color: var(--muted);
@@ -369,10 +395,6 @@
       text-decoration: none;
       font-weight: 600;
     }
-
-    footer.site-footer a:hover {
-      text-decoration: underline;
-    }
   </style>
 </head>
 <body>
@@ -382,6 +404,8 @@
       <span>Bouncing Ball</span>
     </div>
     <div class="header-actions">
+      <button class="icon-btn" id="themeBtn">🎨 Neon</button>
+      <button class="icon-btn" id="historyBtn">🏆 History</button>
       <button class="icon-btn" id="pauseBtn" disabled>⏸ Pause</button>
       <button class="icon-btn" id="muteBtn">🔊 Sound</button>
       <button class="icon-btn" id="restartBtn" disabled>↻ Restart</button>
@@ -408,18 +432,31 @@
       </div>
     </div>
 
-    <div class="game-wrap">
+    <div class="game-wrap" id="gameWrap">
       <canvas id="gameCanvas" width="520" height="650"></canvas>
       <div class="overlay" id="overlay">
         <h1 id="overlayTitle">Bouncing Ball</h1>
-        <p id="overlayText">
-          Keep the ball in the air! Bounce it off your paddle to build combos and score points.
-        </p>
-        <div class="mode-group" id="modeGroup">
+        <p id="overlayText">Choose a mode, smash shots, grab power-ups &amp; play with friends!</p>
+
+        <div class="pill-group" id="modeGroup">
           <button class="diff-btn active" data-mode="solo">1P Solo</button>
+          <button class="diff-btn" data-mode="ai">1P vs AI</button>
           <button class="diff-btn" data-mode="friends">2P Local</button>
           <button class="diff-btn" data-mode="online">Online (2 Devices)</button>
         </div>
+
+        <div class="pill-group" id="difficultyGroup">
+          <button class="diff-btn" data-diff="easy">Easy</button>
+          <button class="diff-btn active" data-diff="normal">Normal</button>
+          <button class="diff-btn" data-diff="hard">Hard</button>
+        </div>
+
+        <div class="pill-group hidden" id="goalGroup">
+          <button class="diff-btn" data-goal="5">First to 5</button>
+          <button class="diff-btn active" data-goal="7">First to 7</button>
+          <button class="diff-btn" data-goal="10">First to 10</button>
+        </div>
+
         <div class="online-panel hidden" id="onlinePanel">
           <div class="online-row">
             <button class="diff-btn active" id="createRoomBtn">Create Room</button>
@@ -431,11 +468,9 @@
           </div>
           <div class="online-status" id="onlineStatus">Create a room or enter a friend's code.</div>
         </div>
-        <div class="difficulty-group" id="difficultyGroup">
-          <button class="diff-btn" data-diff="easy">Easy</button>
-          <button class="diff-btn active" data-diff="normal">Normal</button>
-          <button class="diff-btn" data-diff="hard">Hard</button>
-        </div>
+
+        <div class="history-list hidden" id="historyList"></div>
+
         <div class="btn-row">
           <button class="btn" id="startBtn">Start Game</button>
           <button class="btn secondary hidden" id="resumeBtn">Resume</button>
@@ -443,20 +478,27 @@
       </div>
     </div>
 
+    <div class="emoji-bar hidden" id="emojiBar">
+      <button class="emoji-btn" data-emoji="🔥">🔥</button>
+      <button class="emoji-btn" data-emoji="😂">😂</button>
+      <button class="emoji-btn" data-emoji="⚡">⚡</button>
+      <button class="emoji-btn" data-emoji="GG">GG</button>
+    </div>
+
     <div class="controls-hint" id="controlsHint">
-      Move: <strong>Mouse</strong>, <strong>Touch</strong>, or <strong>← / →</strong> &bull;
-      Pause: <strong>Space</strong> or <strong>P</strong>
+      Move: <strong>Mouse</strong>, <strong>Touch</strong>, or <strong>← / →</strong> &bull; Pause: <strong>Space</strong>
     </div>
   </main>
 
   <footer class="site-footer">
-    Bouncing Ball Arcade &bull; Built with HTML5 Canvas &bull;
+    Bouncing Ball Ultimate Arcade &bull;
     <a href="https://github.com/tanvirahmadrahad/Bouncing-Ball" target="_blank" rel="noopener">GitHub</a>
   </footer>
 
   <script>
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
+    const gameWrap = document.getElementById("gameWrap");
 
     const hud = document.getElementById("hud");
     const stat1Label = document.getElementById("stat1Label");
@@ -474,16 +516,21 @@
     const overlayTitle = document.getElementById("overlayTitle");
     const overlayText = document.getElementById("overlayText");
     const modeGroup = document.getElementById("modeGroup");
+    const difficultyGroup = document.getElementById("difficultyGroup");
+    const goalGroup = document.getElementById("goalGroup");
     const onlinePanel = document.getElementById("onlinePanel");
     const createRoomBtn = document.getElementById("createRoomBtn");
     const roomCodeBox = document.getElementById("roomCodeBox");
     const roomInput = document.getElementById("roomInput");
     const joinRoomBtn = document.getElementById("joinRoomBtn");
     const onlineStatus = document.getElementById("onlineStatus");
-    const difficultyGroup = document.getElementById("difficultyGroup");
+    const historyList = document.getElementById("historyList");
     const startBtn = document.getElementById("startBtn");
     const resumeBtn = document.getElementById("resumeBtn");
+    const emojiBar = document.getElementById("emojiBar");
 
+    const themeBtn = document.getElementById("themeBtn");
+    const historyBtn = document.getElementById("historyBtn");
     const pauseBtn = document.getElementById("pauseBtn");
     const muteBtn = document.getElementById("muteBtn");
     const restartBtn = document.getElementById("restartBtn");
@@ -491,31 +538,38 @@
     const W = canvas.width;
     const H = canvas.height;
 
+    const THEMES = [
+      { name: "Neon", cls: "" },
+      { name: "Cyber", cls: "theme-cyberpunk" },
+      { name: "Retro", cls: "theme-retro" },
+      { name: "Space", cls: "theme-space" },
+    ];
+    let themeIdx = 0;
+
     const DIFFICULTIES = {
-      easy: { speed: 4.5, paddleWidth: 130 },
-      normal: { speed: 5.5, paddleWidth: 110 },
-      hard: { speed: 6.8, paddleWidth: 88 },
+      easy: { speed: 4.5, paddleWidth: 130, aiSpeed: 4.2 },
+      normal: { speed: 5.5, paddleWidth: 110, aiSpeed: 6.2 },
+      hard: { speed: 6.8, paddleWidth: 88, aiSpeed: 8.2 },
     };
 
     let selectedMode = "solo";
     let selectedDifficulty = "normal";
-    const WIN_SCORE = 7;
+    let winScore = 7;
 
-    // Online (PeerJS) state
+    let bestScore = Number(localStorage.getItem("bouncing_ball_best") || 0);
+    let matchHistory = JSON.parse(localStorage.getItem("bouncing_ball_history") || "[]");
+    bestEl.textContent = bestScore;
+
     let peer = null;
     let conn = null;
-    let onlineRole = null; // "host" | "guest"
-    let bestScore = Number(localStorage.getItem("bouncing_ball_best") || 0);
-    bestEl.textContent = bestScore;
+    let onlineRole = null;
 
     let muted = false;
     let audioCtx = null;
     function playBeep(freq, duration = 0.06, type = "sine") {
       if (muted) return;
       try {
-        if (!audioCtx) {
-          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = type;
@@ -526,38 +580,25 @@
         gain.connect(audioCtx.destination);
         osc.start();
         osc.stop(audioCtx.currentTime + duration);
-      } catch {
-        // Ignore audio errors if blocked
-      }
+      } catch {}
     }
 
-    const paddle = {
-      width: 110,
-      height: 14,
-      x: (W - 110) / 2,
-      y: H - 34,
-      speed: 8.5,
-    };
+    function triggerShake() {
+      gameWrap.style.transform = `translate(${(Math.random() - 0.5) * 6}px, ${(Math.random() - 0.5) * 6}px)`;
+      setTimeout(() => {
+        gameWrap.style.transform = "";
+      }, 60);
+    }
 
-    const paddle2 = {
-      width: 110,
-      height: 14,
-      x: (W - 110) / 2,
-      y: 20,
-      speed: 8.5,
-    };
+    const paddle = { width: 110, height: 14, x: (W - 110) / 2, y: H - 34, speed: 8.5, prevX: (W - 110) / 2 };
+    const paddle2 = { width: 110, height: 14, x: (W - 110) / 2, y: 20, speed: 8.5, prevX: (W - 110) / 2 };
 
-    const ball = {
-      x: W / 2,
-      y: H / 2,
-      r: 10,
-      vx: 4,
-      vy: -5,
-      baseSpeed: 5.5,
-      trail: [],
-    };
-
+    let balls = [];
+    let bricks = [];
+    let powerUps = [];
     let particles = [];
+    let floatingEmojis = [];
+
     let score = 0;
     let p2Score = 0;
     let streak = 0;
@@ -567,23 +608,51 @@
     let animId = null;
     const keys = { a: false, d: false, left: false, right: false };
 
+    function isTwoPlayer() {
+      return selectedMode === "friends" || selectedMode === "online" || selectedMode === "ai";
+    }
+
     function spawnParticles(x, y, color, count = 10) {
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
         const speed = 1.5 + Math.random() * 3.5;
-        particles.push({
-          x,
-          y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          life: 1,
-          color,
-        });
+        particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1, color });
       }
     }
 
-    function isTwoPlayer() {
-      return selectedMode === "friends" || selectedMode === "online";
+    function spawnFloatingEmoji(text, x, y) {
+      floatingEmojis.push({ text, x, y, life: 1 });
+    }
+
+    function createBricks() {
+      bricks = [];
+      if (selectedMode !== "solo") return;
+      const rows = 3;
+      const cols = 6;
+      const bw = 68;
+      const bh = 18;
+      const gap = 10;
+      const startX = (W - (cols * bw + (cols - 1) * gap)) / 2;
+      const colors = ["#38bdf8", "#818cf8", "#f472b6"];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          bricks.push({
+            x: startX + c * (bw + gap),
+            y: 52 + r * (bh + 10),
+            w: bw,
+            h: bh,
+            color: colors[r % colors.length],
+            alive: true,
+          });
+        }
+      }
+    }
+
+    function maybeSpawnPowerUp(x, y) {
+      if (selectedMode !== "solo" || Math.random() > 0.28) return;
+      const types = ["wide", "slow", "multi"];
+      const type = types[Math.floor(Math.random() * types.length)];
+      powerUps.push({ x, y, vy: 2.5, type, r: 12 });
     }
 
     function updateHud() {
@@ -594,8 +663,8 @@
         scoreEl.textContent = score;
         stat3Label.textContent = "Goal";
         livesEl.className = "stat-value";
-        livesEl.textContent = `${WIN_SCORE}`;
-        stat4Label.textContent = "P2 (Top)";
+        livesEl.textContent = `${winScore}`;
+        stat4Label.textContent = selectedMode === "ai" ? "AI (Top)" : "P2 (Top)";
         bestEl.className = "stat-value p2";
         bestEl.textContent = p2Score;
       } else {
@@ -603,8 +672,7 @@
         comboStat.classList.remove("hidden");
         stat1Label.textContent = "Score";
         scoreEl.textContent = score;
-        const multiplier = Math.min(1 + Math.floor(streak / 5), 5);
-        comboEl.textContent = `x${multiplier}`;
+        comboEl.textContent = `x${Math.min(1 + Math.floor(streak / 5), 5)}`;
         stat3Label.textContent = "Lives";
         livesEl.className = "stat-value lives";
         livesEl.textContent = "❤️".repeat(Math.max(0, lives)) || "💔";
@@ -614,18 +682,19 @@
       }
     }
 
-    function resetBall(towardsTop = false) {
-      ball.x = W / 2;
-      ball.y = isTwoPlayer() ? H / 2 : H * 0.42;
-      ball.trail = [];
+    function makeBall(towardsTop = false) {
+      const cfg = DIFFICULTIES[selectedDifficulty];
       const angle = Math.random() * 0.6 - 0.3;
-      const speedMult = 1 + Math.min((score + p2Score) * 0.015, 0.9);
-      const currentSpeed = ball.baseSpeed * speedMult;
-      ball.vx = Math.sin(angle) * currentSpeed;
-      ball.vy = (towardsTop ? -1 : 1) * Math.cos(angle) * currentSpeed;
-      if (selectedMode === "solo") {
-        ball.vy = -Math.cos(angle) * currentSpeed;
-      }
+      const speedMult = 1 + Math.min((score + p2Score) * 0.012, 0.8);
+      const s = cfg.speed * speedMult;
+      return {
+        x: W / 2,
+        y: isTwoPlayer() ? H / 2 : H * 0.55,
+        r: 10,
+        vx: Math.sin(angle) * s,
+        vy: (towardsTop ? -1 : 1) * Math.cos(angle) * s * (selectedMode === "solo" ? -1 : 1),
+        trail: [],
+      };
     }
 
     function resetGame() {
@@ -634,15 +703,17 @@
       paddle.x = (W - paddle.width) / 2;
       paddle2.width = cfg.paddleWidth;
       paddle2.x = (W - paddle2.width) / 2;
-      ball.baseSpeed = cfg.speed;
 
       score = 0;
       p2Score = 0;
       streak = 0;
       lives = 3;
       particles = [];
+      powerUps = [];
+      floatingEmojis = [];
+      createBricks();
+      balls = [makeBall(Math.random() > 0.5)];
       updateHud();
-      resetBall(Math.random() > 0.5);
     }
 
     function startGame() {
@@ -653,7 +724,9 @@
       restartBtn.disabled = false;
       pauseBtn.textContent = "⏸ Pause";
       overlay.classList.add("hidden");
+      historyList.classList.add("hidden");
       resumeBtn.classList.add("hidden");
+      emojiBar.classList.toggle("hidden", !isTwoPlayer());
       if (animId) cancelAnimationFrame(animId);
       loop();
     }
@@ -664,8 +737,12 @@
       if (paused) {
         pauseBtn.textContent = "▶ Resume";
         overlayTitle.textContent = "Paused";
-        overlayText.textContent = "Take a breather! Press Space, P, or click Resume to continue.";
+        overlayText.textContent = "Press Space, P, or Resume to continue.";
+        modeGroup.classList.add("hidden");
         difficultyGroup.classList.add("hidden");
+        goalGroup.classList.add("hidden");
+        onlinePanel.classList.add("hidden");
+        startBtn.classList.remove("hidden");
         startBtn.textContent = "Restart";
         resumeBtn.classList.remove("hidden");
         overlay.classList.remove("hidden");
@@ -674,6 +751,12 @@
         overlay.classList.add("hidden");
         loop();
       }
+    }
+
+    function saveHistory(resultText) {
+      matchHistory.unshift({ mode: selectedMode.toUpperCase(), result: resultText, time: new Date().toLocaleTimeString() });
+      matchHistory = matchHistory.slice(0, 10);
+      localStorage.setItem("bouncing_ball_history", JSON.stringify(matchHistory));
     }
 
     function gameOver(winnerText = null) {
@@ -686,26 +769,32 @@
         localStorage.setItem("bouncing_ball_best", String(bestScore));
         bestEl.textContent = bestScore;
       }
+      const res = isTwoPlayer() ? `P1 ${score} - ${p2Score} P2` : `Score: ${score}`;
+      saveHistory(winnerText ? `${winnerText} (${res})` : res);
+
       overlayTitle.textContent = winnerText || "Game Over!";
-      overlayText.textContent =
-        selectedMode === "friends"
-          ? `Final Score — P1: ${score} | P2: ${p2Score}`
-          : `Final Score: ${score} point${score === 1 ? "" : "s"}. Ready to beat your record?`;
+      overlayText.textContent = isTwoPlayer()
+        ? `Final Score — P1: ${score} | ${selectedMode === "ai" ? "AI" : "P2"}: ${p2Score}`
+        : `Final Score: ${score} points.`;
       modeGroup.classList.remove("hidden");
       difficultyGroup.classList.remove("hidden");
+      goalGroup.classList.toggle("hidden", !isTwoPlayer());
+      onlinePanel.classList.toggle("hidden", selectedMode !== "online");
+      startBtn.classList.toggle("hidden", selectedMode === "online");
       resumeBtn.classList.add("hidden");
       startBtn.textContent = "Play Again";
       overlay.classList.remove("hidden");
     }
 
     function update() {
+      paddle.prevX = paddle.x;
+      paddle2.prevX = paddle2.x;
+
       if (selectedMode === "online" && onlineRole === "guest") {
         if (keys.left || keys.a) paddle2.x -= paddle2.speed;
         if (keys.right || keys.d) paddle2.x += paddle2.speed;
         paddle2.x = Math.max(0, Math.min(W - paddle2.width, paddle2.x));
-        if (conn && conn.open) {
-          conn.send({ p2x: paddle2.x });
-        }
+        if (conn && conn.open) conn.send({ p2x: paddle2.x });
         return;
       }
 
@@ -715,153 +804,228 @@
         if (keys.left) paddle2.x -= paddle2.speed;
         if (keys.right) paddle2.x += paddle2.speed;
         paddle2.x = Math.max(0, Math.min(W - paddle2.width, paddle2.x));
+      } else if (selectedMode === "ai") {
+        if (keys.left || keys.a) paddle.x -= paddle.speed;
+        if (keys.right || keys.d) paddle.x += paddle.speed;
+        const targetBall = balls[0];
+        if (targetBall) {
+          const aiCenter = paddle2.x + paddle2.width / 2;
+          const aiSpeed = DIFFICULTIES[selectedDifficulty].aiSpeed;
+          if (aiCenter < targetBall.x - 10) paddle2.x += aiSpeed;
+          else if (aiCenter > targetBall.x + 10) paddle2.x -= aiSpeed;
+          paddle2.x = Math.max(0, Math.min(W - paddle2.width, paddle2.x));
+        }
       } else {
         if (keys.left || keys.a) paddle.x -= paddle.speed;
         if (keys.right || keys.d) paddle.x += paddle.speed;
       }
       paddle.x = Math.max(0, Math.min(W - paddle.width, paddle.x));
 
-      ball.x += ball.vx;
-      ball.y += ball.vy;
+      const p1Vel = paddle.x - paddle.prevX;
+      const p2Vel = paddle2.x - paddle2.prevX;
 
-      ball.trail.push({ x: ball.x, y: ball.y });
-      if (ball.trail.length > 10) ball.trail.shift();
+      for (let bIdx = balls.length - 1; bIdx >= 0; bIdx--) {
+        const ball = balls[bIdx];
+        ball.x += ball.vx;
+        ball.y += ball.vy;
+        ball.trail.push({ x: ball.x, y: ball.y });
+        if (ball.trail.length > 9) ball.trail.shift();
 
-      // Left / Right wall bounce
-      if (ball.x - ball.r <= 0) {
-        ball.x = ball.r;
-        ball.vx = Math.abs(ball.vx);
-        spawnParticles(ball.x, ball.y, "#38bdf8", 6);
-        playBeep(320, 0.04);
-      } else if (ball.x + ball.r >= W) {
-        ball.x = W - ball.r;
-        ball.vx = -Math.abs(ball.vx);
-        spawnParticles(ball.x, ball.y, "#38bdf8", 6);
-        playBeep(320, 0.04);
-      }
-
-      // Top wall (Solo) or Top paddle (Friends)
-      if (selectedMode === "solo") {
-        if (ball.y - ball.r <= 0) {
-          ball.y = ball.r;
-          ball.vy = Math.abs(ball.vy);
-          spawnParticles(ball.x, ball.y, "#818cf8", 6);
-          playBeep(400, 0.04);
+        if (ball.x - ball.r <= 0) {
+          ball.x = ball.r;
+          ball.vx = Math.abs(ball.vx);
+          spawnParticles(ball.x, ball.y, "#38bdf8", 5);
+          playBeep(320, 0.04);
+        } else if (ball.x + ball.r >= W) {
+          ball.x = W - ball.r;
+          ball.vx = -Math.abs(ball.vx);
+          spawnParticles(ball.x, ball.y, "#38bdf8", 5);
+          playBeep(320, 0.04);
         }
-      } else {
-        if (
-          ball.vy < 0 &&
-          ball.y - ball.r <= paddle2.y + paddle2.height &&
-          ball.y + ball.r >= paddle2.y &&
-          ball.x + ball.r >= paddle2.x &&
-          ball.x - ball.r <= paddle2.x + paddle2.width
-        ) {
-          ball.y = paddle2.y + paddle2.height + ball.r;
-          const hitPos = (ball.x - (paddle2.x + paddle2.width / 2)) / (paddle2.width / 2);
-          const bounceAngle = hitPos * (Math.PI / 3);
-          const speedMult = 1 + Math.min((score + p2Score) * 0.02, 0.9);
-          const currentSpeed = ball.baseSpeed * speedMult;
-          ball.vx = currentSpeed * Math.sin(bounceAngle);
-          ball.vy = currentSpeed * Math.cos(bounceAngle);
-          spawnParticles(ball.x, paddle2.y + paddle2.height, "#f472b6", 10);
-          playBeep(480, 0.06, "triangle");
-        } else if (ball.y + ball.r < 0) {
-          score += 1;
-          updateHud();
-          playBeep(620, 0.12, "triangle");
-          if (score >= WIN_SCORE) {
-            gameOver("Player 1 Wins! 🏆");
-            return;
-          }
-          resetBall(false);
-        }
-      }
 
-      // Bottom paddle bounce
-      if (
-        ball.vy > 0 &&
-        ball.y + ball.r >= paddle.y &&
-        ball.y - ball.r <= paddle.y + paddle.height &&
-        ball.x + ball.r >= paddle.x &&
-        ball.x - ball.r <= paddle.x + paddle.width
-      ) {
-        ball.y = paddle.y - ball.r;
-
-        const hitPos = (ball.x - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
-        const bounceAngle = hitPos * (Math.PI / 3);
-
+        // Bricks (Solo)
         if (selectedMode === "solo") {
-          streak += 1;
-          const multiplier = Math.min(1 + Math.floor(streak / 5), 5);
-          score += multiplier;
-          updateHud();
+          for (const br of bricks) {
+            if (!br.alive) continue;
+            if (ball.x + ball.r > br.x && ball.x - ball.r < br.x + br.w && ball.y + ball.r > br.y && ball.y - ball.r < br.y + br.h) {
+              br.alive = false;
+              ball.vy *= -1;
+              score += 5;
+              updateHud();
+              spawnParticles(br.x + br.w / 2, br.y + br.h / 2, br.color, 12);
+              maybeSpawnPowerUp(br.x + br.w / 2, br.y + br.h / 2);
+              triggerShake();
+              playBeep(680, 0.05, "square");
+              break;
+            }
+          }
+          if (bricks.every((b) => !b.alive)) createBricks();
         }
 
-        const total = selectedMode === "friends" ? score + p2Score : score;
-        const speedMultiplier = 1 + Math.min(total * 0.015, 0.9);
-        const currentSpeed = ball.baseSpeed * speedMultiplier;
-
-        ball.vx = currentSpeed * Math.sin(bounceAngle);
-        ball.vy = -currentSpeed * Math.cos(bounceAngle);
-
-        spawnParticles(ball.x, paddle.y, "#facc15", 10);
-        playBeep(540 + Math.min(streak * 15, 320), 0.06, "triangle");
-      }
-
-      // Bottom miss
-      if (ball.y - ball.r > H) {
-        if (selectedMode === "friends") {
-          p2Score += 1;
-          updateHud();
-          playBeep(620, 0.12, "triangle");
-          if (p2Score >= WIN_SCORE) {
-            gameOver("Player 2 Wins! 🏆");
-            return;
+        // Top wall or Top Paddle
+        if (!isTwoPlayer()) {
+          if (ball.y - ball.r <= 0) {
+            ball.y = ball.r;
+            ball.vy = Math.abs(ball.vy);
+            playBeep(400, 0.04);
           }
-          resetBall(true);
         } else {
-          lives -= 1;
-          streak = 0;
-          updateHud();
-          if (lives <= 0) {
-            gameOver();
+          if (
+            ball.vy < 0 &&
+            ball.y - ball.r <= paddle2.y + paddle2.height &&
+            ball.y + ball.r >= paddle2.y &&
+            ball.x + ball.r >= paddle2.x &&
+            ball.x - ball.r <= paddle2.x + paddle2.width
+          ) {
+            ball.y = paddle2.y + paddle2.height + ball.r;
+            const hitPos = (ball.x - (paddle2.x + paddle2.width / 2)) / (paddle2.width / 2);
+            const speed = Math.hypot(ball.vx, ball.vy) * (Math.abs(p2Vel) > 4 ? 1.08 : 1.02);
+            const clampedSpeed = Math.min(speed, 11);
+            const angle = hitPos * (Math.PI / 3);
+            ball.vx = clampedSpeed * Math.sin(angle) + p2Vel * 0.15;
+            ball.vy = clampedSpeed * Math.cos(angle);
+            spawnParticles(ball.x, paddle2.y + paddle2.height, "#f472b6", 10);
+            if (Math.abs(p2Vel) > 5) triggerShake();
+            playBeep(480, 0.06, "triangle");
+          } else if (ball.y + ball.r < 0) {
+            score += 1;
+            updateHud();
+            triggerShake();
+            playBeep(620, 0.12, "triangle");
+            if (score >= winScore) {
+              if (selectedMode === "online" && conn && conn.open) conn.send({ over: true, win: "Player 1 Wins! 🏆" });
+              gameOver("Player 1 Wins! 🏆");
+              return;
+            }
+            balls[bIdx] = makeBall(false);
+            continue;
+          }
+        }
+
+        // Bottom Paddle
+        if (
+          ball.vy > 0 &&
+          ball.y + ball.r >= paddle.y &&
+          ball.y - ball.r <= paddle.y + paddle.height &&
+          ball.x + ball.r >= paddle.x &&
+          ball.x - ball.r <= paddle.x + paddle.width
+        ) {
+          ball.y = paddle.y - ball.r;
+          const hitPos = (ball.x - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
+          const speed = Math.hypot(ball.vx, ball.vy) * (Math.abs(p1Vel) > 4 ? 1.08 : 1.02);
+          const clampedSpeed = Math.min(speed, 11);
+          const angle = hitPos * (Math.PI / 3);
+          ball.vx = clampedSpeed * Math.sin(angle) + p1Vel * 0.15;
+          ball.vy = -clampedSpeed * Math.cos(angle);
+
+          if (selectedMode === "solo") {
+            streak += 1;
+            score += Math.min(1 + Math.floor(streak / 5), 5);
+            updateHud();
+          }
+          spawnParticles(ball.x, paddle.y, "#facc15", 10);
+          if (Math.abs(p1Vel) > 5) triggerShake();
+          playBeep(540 + Math.min(streak * 15, 320), 0.06, "triangle");
+        }
+
+        // Bottom Miss
+        if (ball.y - ball.r > H) {
+          if (isTwoPlayer()) {
+            p2Score += 1;
+            updateHud();
+            triggerShake();
+            playBeep(620, 0.12, "triangle");
+            if (p2Score >= winScore) {
+              const winMsg = selectedMode === "ai" ? "AI Wins! 🤖" : "Player 2 Wins! 🏆";
+              if (selectedMode === "online" && conn && conn.open) conn.send({ over: true, win: winMsg });
+              gameOver(winMsg);
+              return;
+            }
+            balls[bIdx] = makeBall(true);
           } else {
-            playBeep(220, 0.16, "sawtooth");
-            resetBall();
+            balls.splice(bIdx, 1);
+            if (balls.length === 0) {
+              lives -= 1;
+              streak = 0;
+              updateHud();
+              if (lives <= 0) {
+                gameOver();
+                return;
+              } else {
+                playBeep(220, 0.16, "sawtooth");
+                balls.push(makeBall(false));
+              }
+            }
           }
         }
       }
 
-      // Update particles
+      // Power-ups
+      for (let i = powerUps.length - 1; i >= 0; i--) {
+        const pu = powerUps[i];
+        pu.y += pu.vy;
+        if (pu.y + pu.r >= paddle.y && pu.x >= paddle.x && pu.x <= paddle.x + paddle.width) {
+          if (pu.type === "wide") {
+            paddle.width = Math.min(170, paddle.width + 35);
+            setTimeout(() => (paddle.width = DIFFICULTIES[selectedDifficulty].paddleWidth), 7000);
+          } else if (pu.type === "slow") {
+            balls.forEach((b) => { b.vx *= 0.75; b.vy *= 0.75; });
+          } else if (pu.type === "multi" && balls.length < 3) {
+            balls.push(makeBall(false));
+          }
+          playBeep(760, 0.08, "sine");
+          powerUps.splice(i, 1);
+        } else if (pu.y > H) {
+          powerUps.splice(i, 1);
+        }
+      }
+
       for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.life -= 0.04;
-        if (p.life <= 0) particles.splice(i, 1);
+        particles[i].x += particles[i].vx;
+        particles[i].y += particles[i].vy;
+        particles[i].life -= 0.04;
+        if (particles[i].life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = floatingEmojis.length - 1; i >= 0; i--) {
+        floatingEmojis[i].y -= 1.2;
+        floatingEmojis[i].life -= 0.015;
+        if (floatingEmojis[i].life <= 0) floatingEmojis.splice(i, 1);
       }
     }
 
     function draw() {
       ctx.clearRect(0, 0, W, H);
 
-      // Subtle grid
       ctx.strokeStyle = "rgba(148, 163, 184, 0.05)";
       ctx.lineWidth = 1;
       for (let x = 0; x < W; x += 40) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, H);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
       }
       for (let y = 0; y < H; y += 40) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(W, y);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
       }
 
-      // Particles
+      if (selectedMode === "solo") {
+        for (const br of bricks) {
+          if (!br.alive) continue;
+          ctx.fillStyle = br.color;
+          ctx.beginPath();
+          ctx.roundRect(br.x, br.y, br.w, br.h, 5);
+          ctx.fill();
+        }
+        for (const pu of powerUps) {
+          ctx.fillStyle = pu.type === "wide" ? "#4ade80" : pu.type === "slow" ? "#facc15" : "#f472b6";
+          ctx.beginPath();
+          ctx.arc(pu.x, pu.y, pu.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "bold 11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(pu.type[0].toUpperCase(), pu.x, pu.y + 4);
+        }
+      }
+
       for (const p of particles) {
         ctx.globalAlpha = Math.max(0, p.life);
         ctx.fillStyle = p.color;
@@ -871,40 +1035,34 @@
       }
       ctx.globalAlpha = 1;
 
-      // Ball trail
-      for (let i = 0; i < ball.trail.length; i++) {
-        const t = ball.trail[i];
-        const alpha = ((i + 1) / ball.trail.length) * 0.35;
-        const radius = ball.r * ((i + 1) / ball.trail.length);
+      for (const ball of balls) {
+        for (let i = 0; i < ball.trail.length; i++) {
+          const t = ball.trail[i];
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, ball.r * ((i + 1) / ball.trail.length), 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(56, 189, 248, ${((i + 1) / ball.trail.length) * 0.3})`;
+          ctx.fill();
+        }
         ctx.beginPath();
-        ctx.arc(t.x, t.y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+        ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+        ctx.fillStyle = "#38bdf8";
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 16;
         ctx.fill();
+        ctx.shadowBlur = 0;
       }
 
-      // Ball
-      ctx.beginPath();
-      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
-      ctx.fillStyle = "#38bdf8";
-      ctx.shadowColor = "#38bdf8";
-      ctx.shadowBlur = 18;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-      // Top Paddle (Friends / Online Mode)
       if (isTwoPlayer()) {
-        // Opponent position tracker (center-line marker + subtle guide)
         const oppCenter = paddle2.x + paddle2.width / 2;
         ctx.save();
-        ctx.strokeStyle = "rgba(244, 114, 182, 0.22)";
+        ctx.strokeStyle = "rgba(244, 114, 182, 0.25)";
         ctx.setLineDash([5, 6]);
         ctx.beginPath();
         ctx.moveTo(oppCenter, paddle2.y + paddle2.height);
         ctx.lineTo(oppCenter, H / 2);
         ctx.stroke();
         ctx.setLineDash([]);
-
-        ctx.fillStyle = "rgba(244, 114, 182, 0.85)";
+        ctx.fillStyle = "rgba(244, 114, 182, 0.9)";
         ctx.beginPath();
         ctx.arc(oppCenter, H / 2, 4, 0, Math.PI * 2);
         ctx.fill();
@@ -922,7 +1080,6 @@
         ctx.shadowBlur = 0;
       }
 
-      // Bottom Paddle
       const grad = ctx.createLinearGradient(paddle.x, paddle.y, paddle.x + paddle.width, paddle.y);
       grad.addColorStop(0, "#38bdf8");
       grad.addColorStop(1, "#818cf8");
@@ -933,134 +1090,39 @@
       ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, 8);
       ctx.fill();
       ctx.shadowBlur = 0;
+
+      for (const fe of floatingEmojis) {
+        ctx.globalAlpha = Math.max(0, fe.life);
+        ctx.font = "bold 22px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText(fe.text, fe.x, fe.y);
+      }
+      ctx.globalAlpha = 1;
     }
 
     function loop() {
       if (!running || paused) return;
       update();
-      if (selectedMode === "online" && onlineRole === "host" && conn && conn.open) {
-        conn.send({
-          bx: ball.x,
-          by: ball.y,
-          p1x: paddle.x,
-          s1: score,
-          s2: p2Score,
-        });
+      if (selectedMode === "online" && onlineRole === "host" && conn && conn.open && balls[0]) {
+        conn.send({ bx: balls[0].x, by: balls[0].y, p1x: paddle.x, s1: score, s2: p2Score });
       }
       draw();
       animId = requestAnimationFrame(loop);
     }
 
-    // Mode selector
     modeGroup.addEventListener("click", (e) => {
       const btn = e.target.closest(".diff-btn");
       if (!btn) return;
       selectedMode = btn.dataset.mode;
       modeGroup.querySelectorAll(".diff-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-
-      if (selectedMode === "online") {
-        onlinePanel.classList.remove("hidden");
-        startBtn.classList.add("hidden");
-        controlsHint.innerHTML =
-          'Host = <strong>P1 (Bottom)</strong> &bull; Guest = <strong>P2 (Top)</strong> &bull; Move: <strong>Mouse / Touch / Keys</strong>';
-      } else {
-        onlinePanel.classList.add("hidden");
-        startBtn.classList.remove("hidden");
-        if (selectedMode === "friends") {
-          controlsHint.innerHTML =
-            'P1 (Bottom): <strong>A / D</strong> &bull; P2 (Top): <strong>← / →</strong> &bull; Pause: <strong>Space</strong>';
-        } else {
-          controlsHint.innerHTML =
-            'Move: <strong>Mouse</strong>, <strong>Touch</strong>, or <strong>← / →</strong> &bull; Pause: <strong>Space</strong> or <strong>P</strong>';
-        }
-      }
+      goalGroup.classList.toggle("hidden", !isTwoPlayer());
+      onlinePanel.classList.toggle("hidden", selectedMode !== "online");
+      startBtn.classList.toggle("hidden", selectedMode === "online");
       updateHud();
     });
 
-    // Online Room Create / Join (PeerJS)
-    function initPeerHandlers(connection, role) {
-      conn = connection;
-      onlineRole = role;
-      conn.on("data", (data) => {
-        if (role === "host" && typeof data.p2x === "number") {
-          paddle2.x = data.p2x;
-        } else if (role === "guest") {
-          if (typeof data.bx === "number") {
-            ball.x = data.bx;
-            ball.y = data.by;
-            paddle.x = data.p1x;
-            if (data.s1 !== score || data.s2 !== p2Score) {
-              score = data.s1;
-              p2Score = data.s2;
-              updateHud();
-            }
-          }
-          if (data.over) {
-            gameOver(data.win);
-          }
-        }
-      });
-      conn.on("close", () => {
-        if (running) {
-          gameOver("Friend Disconnected");
-        }
-      });
-    }
-
-    createRoomBtn.addEventListener("click", () => {
-      if (typeof Peer === "undefined") {
-        onlineStatus.textContent = "PeerJS failed to load. Check internet.";
-        return;
-      }
-      const code = String(Math.floor(1000 + Math.random() * 9000));
-      roomCodeBox.textContent = code;
-      roomCodeBox.classList.remove("hidden");
-      onlineStatus.textContent = "Waiting for friend to join...";
-      if (peer) peer.destroy();
-      peer = new Peer("bb-room-" + code);
-      peer.on("open", () => {
-        onlineStatus.textContent = `Share code ${code} with your friend!`;
-      });
-      peer.on("connection", (c) => {
-        initPeerHandlers(c, "host");
-        c.on("open", () => {
-          onlineStatus.textContent = "Connected! Starting game...";
-          startGame();
-        });
-      });
-      peer.on("error", (err) => {
-        onlineStatus.textContent = "Error: " + err.type;
-      });
-    });
-
-    joinRoomBtn.addEventListener("click", () => {
-      if (typeof Peer === "undefined") {
-        onlineStatus.textContent = "PeerJS failed to load. Check internet.";
-        return;
-      }
-      const code = roomInput.value.trim().toUpperCase();
-      if (!code) {
-        onlineStatus.textContent = "Please enter a room code.";
-        return;
-      }
-      onlineStatus.textContent = "Connecting to room " + code + "...";
-      if (peer) peer.destroy();
-      peer = new Peer();
-      peer.on("open", () => {
-        const c = peer.connect("bb-room-" + code);
-        initPeerHandlers(c, "guest");
-        c.on("open", () => {
-          onlineStatus.textContent = "Connected! Starting game...";
-          startGame();
-        });
-      });
-      peer.on("error", (err) => {
-        onlineStatus.textContent = "Could not join: " + err.type;
-      });
-    });
-
-    // Difficulty selector
     difficultyGroup.addEventListener("click", (e) => {
       const btn = e.target.closest(".diff-btn");
       if (!btn) return;
@@ -1069,44 +1131,131 @@
       btn.classList.add("active");
     });
 
-    // Mouse control
+    goalGroup.addEventListener("click", (e) => {
+      const btn = e.target.closest(".diff-btn");
+      if (!btn) return;
+      winScore = Number(btn.dataset.goal);
+      goalGroup.querySelectorAll(".diff-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      updateHud();
+    });
+
+    emojiBar.addEventListener("click", (e) => {
+      const btn = e.target.closest(".emoji-btn");
+      if (!btn || !running) return;
+      const emoji = btn.dataset.emoji;
+      const yPos = onlineRole === "guest" ? 70 : H - 70;
+      spawnFloatingEmoji(emoji, W / 2, yPos);
+      if (selectedMode === "online" && conn && conn.open) {
+        conn.send({ emoji, y: yPos });
+      }
+    });
+
+    themeBtn.addEventListener("click", () => {
+      themeIdx = (themeIdx + 1) % THEMES.length;
+      document.body.className = THEMES[themeIdx].cls;
+      themeBtn.textContent = `🎨 ${THEMES[themeIdx].name}`;
+    });
+
+    historyBtn.addEventListener("click", () => {
+      if (running && !paused) togglePause();
+      historyList.classList.toggle("hidden");
+      if (!historyList.classList.contains("hidden")) {
+        historyList.innerHTML = matchHistory.length
+          ? matchHistory.map((h) => `<div class="history-item"><span>${h.mode}: ${h.result}</span><span>${h.time}</span></div>`).join("")
+          : '<div class="history-item">No matches played yet.</div>';
+      }
+    });
+
+    function initPeerHandlers(connection, role) {
+      conn = connection;
+      onlineRole = role;
+      conn.on("data", (data) => {
+        if (data.emoji) spawnFloatingEmoji(data.emoji, W / 2, data.y);
+        if (role === "host" && typeof data.p2x === "number") {
+          paddle2.x = data.p2x;
+        } else if (role === "guest") {
+          if (typeof data.bx === "number" && balls[0]) {
+            balls[0].x = data.bx;
+            balls[0].y = data.by;
+            paddle.x = data.p1x;
+            if (data.s1 !== score || data.s2 !== p2Score) {
+              score = data.s1;
+              p2Score = data.s2;
+              updateHud();
+            }
+          }
+          if (data.over) gameOver(data.win);
+        }
+      });
+      conn.on("close", () => { if (running) gameOver("Friend Disconnected"); });
+    }
+
+    createRoomBtn.addEventListener("click", () => {
+      if (typeof Peer === "undefined") { onlineStatus.textContent = "PeerJS failed to load."; return; }
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      roomCodeBox.textContent = code;
+      roomCodeBox.classList.remove("hidden");
+      onlineStatus.textContent = "Waiting for friend...";
+      if (peer) peer.destroy();
+      peer = new Peer("bb-room-" + code);
+      peer.on("open", () => { onlineStatus.textContent = `Share code ${code} with your friend!`; });
+      peer.on("connection", (c) => {
+        initPeerHandlers(c, "host");
+        c.on("open", () => startGame());
+      });
+    });
+
+    joinRoomBtn.addEventListener("click", () => {
+      if (typeof Peer === "undefined") { onlineStatus.textContent = "PeerJS failed to load."; return; }
+      const code = roomInput.value.trim().toUpperCase();
+      if (!code) { onlineStatus.textContent = "Enter a room code."; return; }
+      onlineStatus.textContent = "Connecting...";
+      if (peer) peer.destroy();
+      peer = new Peer();
+      peer.on("open", () => {
+        const c = peer.connect("bb-room-" + code);
+        initPeerHandlers(c, "guest");
+        c.on("open", () => startGame());
+      });
+    });
+
     canvas.addEventListener("mousemove", (e) => {
       if (paused) return;
       const rect = canvas.getBoundingClientRect();
-      const scaleX = W / rect.width;
-      const mouseX = (e.clientX - rect.left) * scaleX;
-      paddle.x = Math.max(0, Math.min(W - paddle.width, mouseX - paddle.width / 2));
+      const mouseX = (e.clientX - rect.left) * (W / rect.width);
+      if (selectedMode === "online" && onlineRole === "guest") {
+        paddle2.x = Math.max(0, Math.min(W - paddle2.width, mouseX - paddle2.width / 2));
+        if (conn && conn.open) conn.send({ p2x: paddle2.x });
+      } else {
+        paddle.x = Math.max(0, Math.min(W - paddle.width, mouseX - paddle.width / 2));
+      }
     });
 
-    // Touch control (supports 2P split screen on touch devices)
     canvas.addEventListener("touchmove", (e) => {
       if (paused) return;
       e.preventDefault();
       const rect = canvas.getBoundingClientRect();
-      const scaleX = W / rect.width;
-      const scaleY = H / rect.height;
       for (const touch of e.touches) {
-        const tx = (touch.clientX - rect.left) * scaleX;
-        const ty = (touch.clientY - rect.top) * scaleY;
-        if (selectedMode === "friends" && ty < H / 2) {
+        const tx = (touch.clientX - rect.left) * (W / rect.width);
+        const ty = (touch.clientY - rect.top) * (H / rect.height);
+        if ((selectedMode === "friends" && ty < H / 2) || (selectedMode === "online" && onlineRole === "guest")) {
           paddle2.x = Math.max(0, Math.min(W - paddle2.width, tx - paddle2.width / 2));
+          if (selectedMode === "online" && conn && conn.open) conn.send({ p2x: paddle2.x });
         } else {
           paddle.x = Math.max(0, Math.min(W - paddle.width, tx - paddle.width / 2));
         }
       }
     }, { passive: false });
 
-    // Keyboard control
     window.addEventListener("keydown", (e) => {
       if (e.key === "ArrowLeft") keys.left = true;
       if (e.key === "ArrowRight") keys.right = true;
       if (e.key === "a" || e.key === "A") keys.a = true;
       if (e.key === "d" || e.key === "D") keys.d = true;
-      if (e.key === " " || e.key === "p" || e.key === "P") {
-        if (running) {
-          e.preventDefault();
-          togglePause();
-        }
+      if ((e.key === " " || e.key === "p" || e.key === "P") && running) {
+        e.preventDefault();
+        togglePause();
       }
     });
 
@@ -1126,7 +1275,6 @@
       muteBtn.textContent = muted ? "🔇 Muted" : "🔊 Sound";
     });
 
-    // Initial draw
     draw();
   </script>
 </body>
