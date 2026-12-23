@@ -1305,21 +1305,11 @@
         if (data.join && onlineRole === "host") {
           onlineConnected = true;
           mqttClient.publish(roomTopic, JSON.stringify({ hostAck: true, from: clientId }));
-          showReadyButton();
+          if (!running) startGame();
         }
         if (data.hostAck && onlineRole === "guest") {
           onlineConnected = true;
-          showReadyButton();
-        }
-        if (data.ready) {
-          remoteReady = true;
-          checkBothReady();
-        }
-        if (data.start && onlineRole === "guest" && !running) {
-          localReady = true;
-          remoteReady = true;
-          startBtn.classList.add("hidden");
-          startGame();
+          if (!running) startGame();
         }
         if (data.emoji) {
           const yPos = onlineRole === "guest" ? H - data.y : data.y;
@@ -1328,10 +1318,13 @@
         if (onlineRole === "host" && typeof data.p2x === "number") {
           paddle2.x = data.p2x;
         } else if (onlineRole === "guest") {
-          if (typeof data.bx === "number" && balls[0]) {
-            balls[0].x = data.bx;
-            balls[0].y = H - data.by;
-            paddle2.x = data.p1x;
+          if (typeof data.bx === "number") {
+            if (!running) startGame();
+            if (balls[0]) {
+              balls[0].x = data.bx;
+              balls[0].y = H - data.by;
+              paddle2.x = data.p1x;
+            }
             if (data.s1 !== score || data.s2 !== p2Score) {
               score = data.s1;
               p2Score = data.s2;
