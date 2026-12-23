@@ -1197,7 +1197,12 @@
         onlineStatus.textContent = "Both Ready! Starting...";
         startBtn.disabled = false;
         startBtn.classList.add("hidden");
-        startGame();
+        if (onlineRole === "host") {
+          conn.send({ start: true });
+          startGame();
+        } else {
+          startGame();
+        }
       } else if (localReady) {
         startBtn.textContent = `⏳ Waiting for Friend (${count}/2)`;
         startBtn.disabled = true;
@@ -1279,6 +1284,12 @@
         if (data.ready) {
           remoteReady = true;
           checkBothReady();
+        }
+        if (data.start && onlineRole === "guest" && !running) {
+          localReady = true;
+          remoteReady = true;
+          startBtn.classList.add("hidden");
+          startGame();
         }
         if (data.emoji) {
           const yPos = onlineRole === "guest" ? H - data.y : data.y;
