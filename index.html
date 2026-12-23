@@ -159,8 +159,18 @@
       letter-spacing: 2px;
     }
 
-    .stat-value.combo {
-      color: #a78bfa;
+    .hud.two-player {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .stat-value.p2 {
+      color: #f472b6;
+    }
+
+    .mode-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
     }
 
     .game-wrap {
@@ -323,21 +333,21 @@
   </header>
 
   <main class="game-container">
-    <div class="hud">
+    <div class="hud" id="hud">
       <div class="stat">
-        <span class="stat-label">Score</span>
+        <span class="stat-label" id="stat1Label">Score</span>
         <span class="stat-value" id="scoreEl">0</span>
       </div>
-      <div class="stat">
+      <div class="stat" id="comboStat">
         <span class="stat-label">Combo</span>
         <span class="stat-value combo" id="comboEl">x1</span>
       </div>
-      <div class="stat">
-        <span class="stat-label">Lives</span>
+      <div class="stat" id="livesStat">
+        <span class="stat-label" id="stat3Label">Lives</span>
         <span class="stat-value lives" id="livesEl">❤️❤️❤️</span>
       </div>
       <div class="stat">
-        <span class="stat-label">Best</span>
+        <span class="stat-label" id="stat4Label">Best</span>
         <span class="stat-value high" id="bestEl">0</span>
       </div>
     </div>
@@ -349,6 +359,10 @@
         <p id="overlayText">
           Keep the ball in the air! Bounce it off your paddle to build combos and score points.
         </p>
+        <div class="mode-group" id="modeGroup">
+          <button class="diff-btn active" data-mode="solo">1P Solo</button>
+          <button class="diff-btn" data-mode="friends">2P Friends</button>
+        </div>
         <div class="difficulty-group" id="difficultyGroup">
           <button class="diff-btn" data-diff="easy">Easy</button>
           <button class="diff-btn active" data-diff="normal">Normal</button>
@@ -361,7 +375,7 @@
       </div>
     </div>
 
-    <div class="controls-hint">
+    <div class="controls-hint" id="controlsHint">
       Move: <strong>Mouse</strong>, <strong>Touch</strong>, or <strong>← / →</strong> &bull;
       Pause: <strong>Space</strong> or <strong>P</strong>
     </div>
@@ -376,6 +390,13 @@
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
 
+    const hud = document.getElementById("hud");
+    const stat1Label = document.getElementById("stat1Label");
+    const stat3Label = document.getElementById("stat3Label");
+    const stat4Label = document.getElementById("stat4Label");
+    const comboStat = document.getElementById("comboStat");
+    const controlsHint = document.getElementById("controlsHint");
+
     const scoreEl = document.getElementById("scoreEl");
     const comboEl = document.getElementById("comboEl");
     const livesEl = document.getElementById("livesEl");
@@ -384,6 +405,7 @@
     const overlay = document.getElementById("overlay");
     const overlayTitle = document.getElementById("overlayTitle");
     const overlayText = document.getElementById("overlayText");
+    const modeGroup = document.getElementById("modeGroup");
     const difficultyGroup = document.getElementById("difficultyGroup");
     const startBtn = document.getElementById("startBtn");
     const resumeBtn = document.getElementById("resumeBtn");
@@ -401,7 +423,9 @@
       hard: { speed: 6.8, paddleWidth: 88 },
     };
 
+    let selectedMode = "solo";
     let selectedDifficulty = "normal";
+    const WIN_SCORE = 7;
     let bestScore = Number(localStorage.getItem("bouncing_ball_best") || 0);
     bestEl.textContent = bestScore;
 
@@ -436,6 +460,14 @@
       speed: 8.5,
     };
 
+    const paddle2 = {
+      width: 110,
+      height: 14,
+      x: (W - 110) / 2,
+      y: 20,
+      speed: 8.5,
+    };
+
     const ball = {
       x: W / 2,
       y: H / 2,
@@ -448,12 +480,13 @@
 
     let particles = [];
     let score = 0;
+    let p2Score = 0;
     let streak = 0;
     let lives = 3;
     let running = false;
     let paused = false;
     let animId = null;
-    const keys = { left: false, right: false };
+    const keys = { a: false, d: false, left: false, right: false };
 
     function spawnParticles(x, y, color, count = 10) {
       for (let i = 0; i < count; i++) {
@@ -471,35 +504,62 @@
     }
 
     function updateHud() {
-      scoreEl.textContent = score;
-      const multiplier = Math.min(1 + Math.floor(streak / 5), 5);
-      comboEl.textContent = `x${multiplier}`;
-      livesEl.textContent = "❤️".repeat(Math.max(0, lives)) || "💔";
+      if (selectedMode === "friends") {
+        hud.classList.add("two-player");
+        comboStat.classList.add("hidden");
+        stat1Label.textContent = "P1 (Bottom)";
+        scoreEl.textContent = score;
+        stat3Label.textContent = "Goal";
+        livesEl.className = "stat-value";
+        livesEl.textContent = `${WIN_SCORE}`;
+        stat4Label.textContent = "P2 (Top)";
+        bestEl.className = "stat-value p2";
+        bestEl.textContent = p2Score;
+      } else {
+        hud.classList.remove("two-player");
+        comboStat.classList.remove("hidden");
+        stat1Label.textContent = "Score";
+        scoreEl.textContent = score;
+        const multiplier = Math.min(1 + Math.floor(streak / 5), 5);
+        comboEl.textContent = `x${multiplier}`;
+        stat3Label.textContent = "Lives";
+        livesEl.className = "stat-value lives";
+        livesEl.textContent = "❤️".repeat(Math.max(0, lives)) || "💔";
+        stat4Label.textContent = "Best";
+        bestEl.className = "stat-value high";
+        bestEl.textContent = bestScore;
+      }
     }
 
-    function resetBall() {
+    function resetBall(towardsTop = false) {
       ball.x = W / 2;
-      ball.y = H * 0.42;
+      ball.y = selectedMode === "friends" ? H / 2 : H * 0.42;
       ball.trail = [];
       const angle = Math.random() * 0.6 - 0.3;
-      const speedMult = 1 + Math.min(score * 0.015, 0.9);
+      const speedMult = 1 + Math.min((score + p2Score) * 0.015, 0.9);
       const currentSpeed = ball.baseSpeed * speedMult;
       ball.vx = Math.sin(angle) * currentSpeed;
-      ball.vy = -Math.cos(angle) * currentSpeed;
+      ball.vy = (towardsTop ? -1 : 1) * Math.cos(angle) * currentSpeed;
+      if (selectedMode === "solo") {
+        ball.vy = -Math.cos(angle) * currentSpeed;
+      }
     }
 
     function resetGame() {
       const cfg = DIFFICULTIES[selectedDifficulty];
       paddle.width = cfg.paddleWidth;
       paddle.x = (W - paddle.width) / 2;
+      paddle2.width = cfg.paddleWidth;
+      paddle2.x = (W - paddle2.width) / 2;
       ball.baseSpeed = cfg.speed;
 
       score = 0;
+      p2Score = 0;
       streak = 0;
       lives = 3;
       particles = [];
       updateHud();
-      resetBall();
+      resetBall(Math.random() > 0.5);
     }
 
     function startGame() {
@@ -533,18 +593,22 @@
       }
     }
 
-    function gameOver() {
+    function gameOver(winnerText = null) {
       running = false;
       paused = false;
       pauseBtn.disabled = true;
       playBeep(160, 0.25, "sawtooth");
-      if (score > bestScore) {
+      if (selectedMode === "solo" && score > bestScore) {
         bestScore = score;
         localStorage.setItem("bouncing_ball_best", String(bestScore));
         bestEl.textContent = bestScore;
       }
-      overlayTitle.textContent = "Game Over!";
-      overlayText.textContent = `Final Score: ${score} point${score === 1 ? "" : "s"}. Ready to beat your record?`;
+      overlayTitle.textContent = winnerText || "Game Over!";
+      overlayText.textContent =
+        selectedMode === "friends"
+          ? `Final Score — P1: ${score} | P2: ${p2Score}`
+          : `Final Score: ${score} point${score === 1 ? "" : "s"}. Ready to beat your record?`;
+      modeGroup.classList.remove("hidden");
       difficultyGroup.classList.remove("hidden");
       resumeBtn.classList.add("hidden");
       startBtn.textContent = "Play Again";
@@ -552,8 +616,16 @@
     }
 
     function update() {
-      if (keys.left) paddle.x -= paddle.speed;
-      if (keys.right) paddle.x += paddle.speed;
+      if (selectedMode === "friends") {
+        if (keys.a) paddle.x -= paddle.speed;
+        if (keys.d) paddle.x += paddle.speed;
+        if (keys.left) paddle2.x -= paddle2.speed;
+        if (keys.right) paddle2.x += paddle2.speed;
+        paddle2.x = Math.max(0, Math.min(W - paddle2.width, paddle2.x));
+      } else {
+        if (keys.left || keys.a) paddle.x -= paddle.speed;
+        if (keys.right || keys.d) paddle.x += paddle.speed;
+      }
       paddle.x = Math.max(0, Math.min(W - paddle.width, paddle.x));
 
       ball.x += ball.vx;
@@ -575,15 +647,44 @@
         playBeep(320, 0.04);
       }
 
-      // Top wall bounce
-      if (ball.y - ball.r <= 0) {
-        ball.y = ball.r;
-        ball.vy = Math.abs(ball.vy);
-        spawnParticles(ball.x, ball.y, "#818cf8", 6);
-        playBeep(400, 0.04);
+      // Top wall (Solo) or Top paddle (Friends)
+      if (selectedMode === "solo") {
+        if (ball.y - ball.r <= 0) {
+          ball.y = ball.r;
+          ball.vy = Math.abs(ball.vy);
+          spawnParticles(ball.x, ball.y, "#818cf8", 6);
+          playBeep(400, 0.04);
+        }
+      } else {
+        if (
+          ball.vy < 0 &&
+          ball.y - ball.r <= paddle2.y + paddle2.height &&
+          ball.y + ball.r >= paddle2.y &&
+          ball.x + ball.r >= paddle2.x &&
+          ball.x - ball.r <= paddle2.x + paddle2.width
+        ) {
+          ball.y = paddle2.y + paddle2.height + ball.r;
+          const hitPos = (ball.x - (paddle2.x + paddle2.width / 2)) / (paddle2.width / 2);
+          const bounceAngle = hitPos * (Math.PI / 3);
+          const speedMult = 1 + Math.min((score + p2Score) * 0.02, 0.9);
+          const currentSpeed = ball.baseSpeed * speedMult;
+          ball.vx = currentSpeed * Math.sin(bounceAngle);
+          ball.vy = currentSpeed * Math.cos(bounceAngle);
+          spawnParticles(ball.x, paddle2.y + paddle2.height, "#f472b6", 10);
+          playBeep(480, 0.06, "triangle");
+        } else if (ball.y + ball.r < 0) {
+          score += 1;
+          updateHud();
+          playBeep(620, 0.12, "triangle");
+          if (score >= WIN_SCORE) {
+            gameOver("Player 1 Wins! 🏆");
+            return;
+          }
+          resetBall(false);
+        }
       }
 
-      // Paddle bounce
+      // Bottom paddle bounce
       if (
         ball.vy > 0 &&
         ball.y + ball.r >= paddle.y &&
@@ -596,12 +697,15 @@
         const hitPos = (ball.x - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
         const bounceAngle = hitPos * (Math.PI / 3);
 
-        streak += 1;
-        const multiplier = Math.min(1 + Math.floor(streak / 5), 5);
-        score += multiplier;
-        updateHud();
+        if (selectedMode === "solo") {
+          streak += 1;
+          const multiplier = Math.min(1 + Math.floor(streak / 5), 5);
+          score += multiplier;
+          updateHud();
+        }
 
-        const speedMultiplier = 1 + Math.min(score * 0.015, 0.9);
+        const total = selectedMode === "friends" ? score + p2Score : score;
+        const speedMultiplier = 1 + Math.min(total * 0.015, 0.9);
         const currentSpeed = ball.baseSpeed * speedMultiplier;
 
         ball.vx = currentSpeed * Math.sin(bounceAngle);
@@ -613,14 +717,25 @@
 
       // Bottom miss
       if (ball.y - ball.r > H) {
-        lives -= 1;
-        streak = 0;
-        updateHud();
-        if (lives <= 0) {
-          gameOver();
+        if (selectedMode === "friends") {
+          p2Score += 1;
+          updateHud();
+          playBeep(620, 0.12, "triangle");
+          if (p2Score >= WIN_SCORE) {
+            gameOver("Player 2 Wins! 🏆");
+            return;
+          }
+          resetBall(true);
         } else {
-          playBeep(220, 0.16, "sawtooth");
-          resetBall();
+          lives -= 1;
+          streak = 0;
+          updateHud();
+          if (lives <= 0) {
+            gameOver();
+          } else {
+            playBeep(220, 0.16, "sawtooth");
+            resetBall();
+          }
         }
       }
 
@@ -683,7 +798,21 @@
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      // Paddle
+      // Top Paddle (Friends Mode)
+      if (selectedMode === "friends") {
+        const grad2 = ctx.createLinearGradient(paddle2.x, paddle2.y, paddle2.x + paddle2.width, paddle2.y);
+        grad2.addColorStop(0, "#f472b6");
+        grad2.addColorStop(1, "#a78bfa");
+        ctx.fillStyle = grad2;
+        ctx.shadowColor = "#f472b6";
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.roundRect(paddle2.x, paddle2.y, paddle2.width, paddle2.height, 8);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // Bottom Paddle
       const grad = ctx.createLinearGradient(paddle.x, paddle.y, paddle.x + paddle.width, paddle.y);
       grad.addColorStop(0, "#38bdf8");
       grad.addColorStop(1, "#818cf8");
@@ -703,6 +832,23 @@
       animId = requestAnimationFrame(loop);
     }
 
+    // Mode selector
+    modeGroup.addEventListener("click", (e) => {
+      const btn = e.target.closest(".diff-btn");
+      if (!btn) return;
+      selectedMode = btn.dataset.mode;
+      modeGroup.querySelectorAll(".diff-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (selectedMode === "friends") {
+        controlsHint.innerHTML =
+          'P1 (Bottom): <strong>A / D</strong> &bull; P2 (Top): <strong>← / →</strong> &bull; Pause: <strong>Space</strong>';
+      } else {
+        controlsHint.innerHTML =
+          'Move: <strong>Mouse</strong>, <strong>Touch</strong>, or <strong>← / →</strong> &bull; Pause: <strong>Space</strong> or <strong>P</strong>';
+      }
+      updateHud();
+    });
+
     // Difficulty selector
     difficultyGroup.addEventListener("click", (e) => {
       const btn = e.target.closest(".diff-btn");
@@ -721,20 +867,30 @@
       paddle.x = Math.max(0, Math.min(W - paddle.width, mouseX - paddle.width / 2));
     });
 
-    // Touch control
+    // Touch control (supports 2P split screen on touch devices)
     canvas.addEventListener("touchmove", (e) => {
       if (paused) return;
       e.preventDefault();
       const rect = canvas.getBoundingClientRect();
       const scaleX = W / rect.width;
-      const touchX = (e.touches[0].clientX - rect.left) * scaleX;
-      paddle.x = Math.max(0, Math.min(W - paddle.width, touchX - paddle.width / 2));
+      const scaleY = H / rect.height;
+      for (const touch of e.touches) {
+        const tx = (touch.clientX - rect.left) * scaleX;
+        const ty = (touch.clientY - rect.top) * scaleY;
+        if (selectedMode === "friends" && ty < H / 2) {
+          paddle2.x = Math.max(0, Math.min(W - paddle2.width, tx - paddle2.width / 2));
+        } else {
+          paddle.x = Math.max(0, Math.min(W - paddle.width, tx - paddle.width / 2));
+        }
+      }
     }, { passive: false });
 
     // Keyboard control
     window.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
-      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+      if (e.key === "ArrowLeft") keys.left = true;
+      if (e.key === "ArrowRight") keys.right = true;
+      if (e.key === "a" || e.key === "A") keys.a = true;
+      if (e.key === "d" || e.key === "D") keys.d = true;
       if (e.key === " " || e.key === "p" || e.key === "P") {
         if (running) {
           e.preventDefault();
@@ -744,8 +900,10 @@
     });
 
     window.addEventListener("keyup", (e) => {
-      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
-      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+      if (e.key === "ArrowLeft") keys.left = false;
+      if (e.key === "ArrowRight") keys.right = false;
+      if (e.key === "a" || e.key === "A") keys.a = false;
+      if (e.key === "d" || e.key === "D") keys.d = false;
     });
 
     startBtn.addEventListener("click", startGame);
