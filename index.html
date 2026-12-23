@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bouncing Ball — Ultimate Arcade</title>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     :root {
       --bg-dark: #070b14;
@@ -459,14 +459,14 @@
 
         <div class="online-panel hidden" id="onlinePanel">
           <div class="online-row">
-            <input class="room-input" id="roomInput" placeholder="Room ID (e.g. 1234)" maxlength="12" />
-            <button class="diff-btn active" id="joinRoomBtn">Join Room</button>
-          </div>
-          <div class="online-row">
-            <button class="diff-btn" id="createRoomBtn">Random ID</button>
+            <button class="diff-btn active" id="createRoomBtn">Create &amp; Copy Link</button>
           </div>
           <div class="room-code-box hidden" id="roomCodeBox">----</div>
-          <div class="online-status" id="onlineStatus">Both players enter the same Room ID &amp; click Join Room.</div>
+          <div class="online-row">
+            <input class="room-input" id="roomInput" placeholder="Room Code (e.g. 1234)" maxlength="12" />
+            <button class="diff-btn" id="joinRoomBtn">Join</button>
+          </div>
+          <div class="online-status" id="onlineStatus">Click "Create & Copy Link" and send it to your friend!</div>
         </div>
 
         <div class="history-list hidden" id="historyList"></div>
@@ -560,11 +560,22 @@
     let matchHistory = JSON.parse(localStorage.getItem("bouncing_ball_history") || "[]");
     bestEl.textContent = bestScore;
 
-    let peer = null;
-    let conn = null;
+    let mqttClient = null;
+    let roomTopic = null;
+    const clientId = "bb_" + Math.random().toString(36).slice(2, 10);
+    let onlineConnected = false;
     let onlineRole = null;
     let localReady = false;
     let remoteReady = false;
+
+    const conn = {
+      get open() { return onlineConnected && mqttClient && mqttClient.connected; },
+      send(data) {
+        if (this.open && roomTopic) {
+          mqttClient.publish(roomTopic, JSON.stringify({ ...data, from: clientId }));
+        }
+      },
+    };
 
     let muted = false;
     let audioCtx = null;
